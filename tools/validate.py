@@ -35,9 +35,9 @@ PRIVATE = re.compile(r"(?i)(?:[a-z]:[\\/]+(?:users|documents and settings)[\\/]|
 HEX = re.compile(r"[0-9a-f]{64}")
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_-]*")
 NS = "{http://www.w3.org/2000/svg}"
-TAGS = {NS + name for name in "svg title desc defs style marker path g circle rect text line".split()}
+TAGS = {NS + name for name in "svg title desc defs style marker path g circle rect text line polyline".split()}
 ATTRS = set("x y x1 x2 y1 y2 cx cy r rx width height viewBox class id data-src data-dst data-parent "
-            "data-node-id d stroke stroke-linejoin stroke-linecap stroke-width stroke-dasharray "
+            "data-step points data-node-id d stroke stroke-linejoin stroke-linecap stroke-width stroke-dasharray "
             "fill fill-opacity transform font-size font-weight text-anchor lengthAdjust textLength "
             "marker-end refX refY markerWidth markerHeight markerUnits orient role aria-label".split())
 
@@ -62,13 +62,14 @@ def checked_bytes(path, expected):
     return data
 
 
-def check_svg(xml):
+def check_svg(xml,overlay=False):
     require(not re.search(r"<!|<\?", xml), "unexpected XML declaration")
     root = ET.fromstring(xml)
     require(root.tag == NS + "svg", "missing SVG root")
     x, y, w, h = map(float, re.split(r"[\s,]+", root.attrib["viewBox"].strip()))
     require(all(map(math.isfinite, (x, y, w, h))) and min(w, h) > 0, "invalid viewBox")
     ids, refs, nodes, texts = set(), set(), set(), []
+    steps = []
     endpoints = set()
     for e in root.iter():
         require(e.tag in TAGS and e.attrib.keys() <= ATTRS, f"unsafe SVG element or attribute: {e.tag}")
@@ -90,9 +91,12 @@ def check_svg(xml):
                     require(re.fullmatch(r"#[0-9a-fA-F]{3,8}|[A-Za-z]+", value), "unsafe SVG paint")
         if e.tag == NS + "text" and e.text:
             texts.append(e.text)
+            if 'data-step' in e.attrib:
+                require(int(e.attrib['data-step'])==len(steps), "invalid step index")
+                steps.append(e.text)
     require(endpoints <= nodes, "unresolved SVG node reference")
-    require(refs <= ids and texts, "unresolved SVG marker or blank figure")
-    return nodes, texts
+    require(refs <= ids and (texts or overlay), "unresolved SVG marker or blank figure")
+    return nodes, steps or texts
 
 
 def assets(root, folder, m):
@@ -100,7 +104,7 @@ def assets(root, folder, m):
     recipe = "hist" if batch == "af13" else ("b" if model in
         {"dlinear", "itransformer", "patchtst", "timemixer", "timesnet"} else "a")
     deps = m["generator"]
-    require(set(deps) == {"draw.py", "layout.cjs", "papers.py", "export.py", f"recipes_{recipe}.py"},
+    require(set(deps) == {"draw.py", "crops.py", "insights.py", "focus.py", "papers.py", "export.py", f"recipes_{recipe}.py"},
             "generator inventory")
     require(not (root / "tools").is_symlink(), "linked tools directory")
     for name, digest in deps.items():
@@ -122,7 +126,7 @@ def assets(root, folder, m):
             code[name] = ast.parse(text, filename=name)
         else:
             try:
-                figures[name] = check_svg(text)
+                figures[name] = check_svg(text, name == "figures/paper.svg")
             except (ValueError, KeyError, ET.ParseError) as exc:
                 raise ValueError(f"{name}: {exc}") from exc
     return code, figures
@@ -189,7 +193,11 @@ def check_bundle(root, folder, m, seen):
     require(set(m["graphs"]) == tasks and paper["map"] == "figures/paper.svg", "graph inventory")
     required = {paper["map"]}
     regions = figures[paper["map"]][0]
-    require(regions, "missing paper nodes")
+    require(regions or model=="dlinear", "missing paper nodes")
+    require(len(paper["insight"])>40 and "**" in paper["insight"], "missing architecture insight")
+    require(not (root/"papers").is_symlink(), "linked paper assets")
+    png=checked_bytes(root/"papers"/(model+".png"), paper["image_digest"])
+    require(png.startswith(b"\x89PNG\r\n\x1a\n"),"invalid paper screenshot")
     for task, graph in m["graphs"].items():
         for mode in ("native", "assembled", "trace"):
             name = f"figures/{task}-{mode}.svg"

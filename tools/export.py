@@ -12,7 +12,9 @@ import sys
 import tempfile
 import shutil
 from pathlib import Path
-from papers import PAPERS, HISTORY
+from papers import FIGURES, HISTORY, SLOT_REGIONS, overlay
+from insights import INSIGHTS
+import struct
 
 ROOT=Path(__file__).resolve().parents[1]
 read=lambda p:json.loads(p.read_text(encoding='utf8'))
@@ -48,6 +50,7 @@ def detail_check(d):
 
 def export(src,batch,key,recipe,dest):
     import nn_viz, draw
+    from focus import focus
     exp=src/'component_equivalence'
     fixtures=exp/'06_component_pool/fixtures'
     coverage=read(fixtures/'coverage.json')
@@ -77,12 +80,15 @@ def export(src,batch,key,recipe,dest):
     fig=dest/'figures'
     fig.mkdir()
     source=exp/meta['native']
-    paper,page,pgraph,boxes=PAPERS[key]
+    paper,page,regions=FIGURES[key]
+    boxes=SLOT_REGIONS[key]
+    png=ROOT/'papers'/(key+'.png')
+    width,height=struct.unpack('>II',png.read_bytes()[16:24])
     catalog=next(d for d in read(src/'articles/TSCOMP_sources/catalog.json') if d['ref']==meta['paper'])
     source_info=dict(title=model['paper_title'],url=model['pdf_url'],ref=paper,page=page,project=catalog['code'],
-                     map='figures/paper.svg',source=source.name,digest=digest(source))
-    layout=[([(key,title,sub,parents.split()) for key,title,sub,parents in pgraph],True)]
-    files=['paper.svg']
+                     map='figures/paper.svg',source=source.name,digest=digest(source),
+                     image_digest=digest(png),insight=INSIGHTS[key])
+    (fig/'paper.svg').write_text(overlay(width,height,title+' · '+paper,regions))
     graphs={}
     for task,views in recipe['graphs'].items():
         args={'configs.'+k:v for k,v in cfg.items()}
@@ -97,11 +103,8 @@ def export(src,batch,key,recipe,dest):
             fname=task+'-'+mode+'.svg'
             ids={q[0] for q in nodes}
             assert len(ids)==len(nodes) and all(set(q[3])<=ids for q in nodes)
-            layout.append((nodes,False))
-            files.append(fname)
+            (fig/fname).write_text(draw.overview('af13' if hist else key,task,mode,nodes))
             graphs[task][mode]='figures/'+fname
-    for name,svg in zip(files,draw.route(layout),strict=True):
-        (fig/name).write_text(svg)
     rows=[]
     for row in coverage['definitions']:
         if not (row['model']==key and row['id'].startswith(batch+'/')):continue
@@ -132,19 +135,20 @@ def export(src,batch,key,recipe,dest):
             part={k:site[k] for k in ['id','label','layers','task']}
             part['regions']=paper_sites(hist,local,i,boxes)
             if key=='informer' and local=='embedding_tokenization':
-                part['regions']=[['emb'],['q']][i]
+                part['regions']=[['x'],['q']][i]
+            part['regions']=[rid for rid in part['regions'] if regions[rid]]
             for mode in LENSES:
                 if not site.get(mode):continue
                 nodes,ref,steps=site[mode]
                 assert len(steps)>=3 and all(isinstance(s,str) for s in steps)
                 name=f'{local}-{site["id"]}-{mode}.svg'
-                (fig/name).write_text(draw.focus(steps,mode))
+                (fig/name).write_text(focus(steps,mode,model=key,component=local,site=site['id']))
                 part[mode]=dict(nodes=nodes,source=ref,steps=steps,detail='figures/'+name)
             data['sites'].append(part)
         rows.append(data)
     hashes={str(p.relative_to(dest)):digest(p) for p in sorted(dest.rglob('*')) if p.is_file()}
     recipe_file='recipes_hist.py' if hist else ('recipes_a.py' if key in recipes_a.RECIPES else 'recipes_b.py')
-    deps={name:digest(ROOT/'tools'/name) for name in (recipe_file,'papers.py','layout.cjs','draw.py','export.py')}
+    deps={name:digest(ROOT/'tools'/name) for name in (recipe_file,'papers.py','insights.py','crops.py','draw.py','focus.py','export.py')}
     runs=baseline['af13']['source_run_label'] if hist else model['run_label']
     meta_out=dict(schema_version=1,batch=batch,model=key,name=title,run=runs,paper=source_info,config=cfg,
                   verifier=verifier.name,verifier_digest=digest(verifier),report=report_file.name,report_digest=digest(report_file),

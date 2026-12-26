@@ -7,12 +7,14 @@
   "paper": {
     "title": "Are Transformers Effective for Time Series Forecasting?",
     "url": "https://arxiv.org/pdf/2205.13504",
-    "ref": "方法说明 · p. 4",
+    "ref": "Fig. 2 · 基础 Linear，未展示 DLinear 双分支",
     "page": 4,
     "project": "https://github.com/cure-lab/LTSF-Linear",
     "map": "figures/paper.svg",
     "source": "dlinear.py",
-    "digest": "33458266ef6830591e2bfa6a1dfe3c520340e4dbbc426d8818ae13005b731a81"
+    "digest": "33458266ef6830591e2bfa6a1dfe3c520340e4dbbc426d8818ae13005b731a81",
+    "image_digest": "4ee0809f134a41acdfb600da15c58fe595ca607561c44331e8568034a09b3415",
+    "insight": "移动平均提取趋势，原序列减去趋势得到季节残差。**两条线性分支**各自沿时间轴把整段历史直接映射到未来各步，再把预测逐点相加。本次实验的实现还在分解前加入了输入投影，可在每个时刻混合通道。"
   },
   "config": {
     "seq_len": 96,
@@ -60,10 +62,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "ma",
-            "r"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "trend",
@@ -253,10 +252,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "s",
-            "t"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "s",
@@ -448,9 +444,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "y"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "add",
@@ -519,27 +513,29 @@
     "code/encoder.py": "ba5fd57c4aba840d331162313890429fdc615e45295a835005048d626d4de459",
     "code/postprocessing.py": "9e4e5dace9ce93d149ff282a6996842760726c8ceda0188ed932b5a7b1c317ae",
     "code/preprocessing.py": "c7680508c33e2c6dfab1b1d8376534a22d4a9cddaa9a6eaa909ec8e8a96a97db",
-    "figures/decoder-A-assembled.svg": "614990c1d48e60db6e28b5e65f236cb9cc349a8194fcfe312f0467278d8a9b0c",
-    "figures/decoder-A-native.svg": "6f3135cf41afc05a55f76263b7a14b5febdd3db3b2c7646ca3aae28de6b0537c",
-    "figures/embedding_tokenization-A-assembled.svg": "b163700af2c3789966daa3fc9981a28bcfddf7cb594bce9a894bc8fc1234c54b",
-    "figures/embedding_tokenization-A-native.svg": "d78da42c47c6f2ce851393f7597adf1b1069721d54b2e75f8862ba6bda437af3",
-    "figures/encoder-A-assembled.svg": "561f5df6ad09753de37e06ca5e760a7282fd3694aec55eca227312c1aed42107",
-    "figures/encoder-A-native.svg": "e0275847c538793d59bc73d4b2d567830a818ad6779a22e597a070d9a6a4ad47",
-    "figures/forecast-assembled.svg": "f1e7299dca3c0a21ede9f2dbbaa93f619dbd1fa4a33c7ae0e2a0e1762900e293",
-    "figures/forecast-native.svg": "2f070ba6d2887e477aae4024397b60e20c92a51cc92be6d71c43c1d2a84c0466",
+    "figures/decoder-A-assembled.svg": "0c6f64401ab14b69a84a3ff46ecf275c217be99919ed45ad0830fb9f40caabbb",
+    "figures/decoder-A-native.svg": "9bcbf83aad3cc9c52b19d98c05afe214717523cb4970cf8ecf4ff7a72a68f311",
+    "figures/embedding_tokenization-A-assembled.svg": "56842133a9ffd6ba6afb7782321e2721d420b7f5c67d7b9467606f508ded5dce",
+    "figures/embedding_tokenization-A-native.svg": "1fde269b6fc105a6f56a97ac09e4e9374a42153c62a3c6273e6493872147ebdd",
+    "figures/encoder-A-assembled.svg": "f6eb5cb1733c297fad5274d78fdd963fbc53e92eab0b1e100e8d445c3c73426f",
+    "figures/encoder-A-native.svg": "56b421e85f1ec05c14b470c34aae84a2bd454149cb062f66366492428934048f",
+    "figures/forecast-assembled.svg": "083152ef90986de811f1323fe1781064391ddadee87a9e4c6455a18d173a7e45",
+    "figures/forecast-native.svg": "97f18010d3fa546834bc461970ae379e554bbbcc46ce329a9a3f3fae8df5989d",
     "figures/forecast-trace.svg": "4b2b77f826e76f748c39203ad6f6f23e5a6f0d70a36866460ff83648c353536f",
-    "figures/paper.svg": "8a423d9934cc0ced7e72151b5a77546a48dd6be034fdce4bbf23b8927ee5708d",
-    "figures/postprocessing-A-assembled.svg": "305dd5429e55be48f77fb33cbb18fbb495b64a7dcd6c7bf834db6baf0b2e0c65",
-    "figures/postprocessing-A-native.svg": "26bbdd7ee61540d52b0e552f5711f337a50437eac202af6a3d8fd8fc634eac3f",
-    "figures/preprocessing-A-assembled.svg": "bc50c0bcc53d868b0f4cf4156fdb16f2b586c972e9b662dc133f296defad5751",
-    "figures/preprocessing-A-native.svg": "afe24ef1522ad45832eba8c8a715f8d51970573dba8982529b4a4c437d0f4913"
+    "figures/paper.svg": "c48cb9fe2fca7b70b1c2bda7729a2699387e1c636e7cd57158190859f51735d0",
+    "figures/postprocessing-A-assembled.svg": "b917bd33fac7739c343c5dbf94499b9009f02d3d40a7c5c35b45c7558ce3d4a7",
+    "figures/postprocessing-A-native.svg": "6a81c57510a41bfbfc39c97b142416cd66cbf7483b6a61951ae559c6dd0d3c41",
+    "figures/preprocessing-A-assembled.svg": "8d1a64134637a4ceada63479afc122385298820617040166bcd4a4d90d30adf6",
+    "figures/preprocessing-A-native.svg": "0f8ffab49329e982037938aabceda91ba01d47e03c287303a5f0a6eab9b0fa9e"
   },
   "generator": {
     "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
-    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
-    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
-    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
-    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+    "papers.py": "84ae9134555770902077955cac9042b92052dbd87f2d46332a6d975dd06576f7",
+    "insights.py": "aaaf0bdf53abe70de663826623e2c8e87ef178fc2868401d8b2649f36db2af56",
+    "crops.py": "8ce1ff44f45b644e4cbb8f59910a80bee2c733c3a25fd1e03bf736c7d805a3a0",
+    "draw.py": "08e6a0d8a0d061845db86bd89609ed6ac834ceaed383296845b2e0acaffefb7c",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa",
+    "export.py": "7d88fafc3b8db6588f638385122fd532dad9941d6f8df7663768dc4d75133c7d"
   },
   "nn_viz": {
     "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",

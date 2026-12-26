@@ -7,12 +7,14 @@
   "paper": {
     "title": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
     "url": "https://arxiv.org/pdf/2012.07436",
-    "ref": "Fig. 2 · p. 2",
+    "ref": "Fig. 2",
     "page": 2,
     "project": "https://github.com/zhouhaoyi/Informer2020",
     "map": "figures/paper.svg",
     "source": "Informer.py",
-    "digest": "95dee85f6c0642dbfeee7736d526f9e20a54b5f5871a7085343b6a8be3cf56d2"
+    "digest": "95dee85f6c0642dbfeee7736d526f9e20a54b5f5871a7085343b6a8be3cf56d2",
+    "image_digest": "b906af7353d176ee76ecc2f1d2c3cf40ea9daca88d04582281e7a2e40eb43590",
+    "insight": "**ProbSparse 注意力**通过抽样估计哪些查询的注意力分布偏离均匀分布最远，集中计算这些查询与全部键的关系。编码器用卷积和池化逐层缩短序列。解码器接收一段已知历史和未来占位，一次输出整个预测窗口。"
   },
   "config": {
     "task_name": "long_term_forecast",
@@ -173,7 +175,7 @@
           "layers": 1,
           "task": "forecast",
           "regions": [
-            "emb"
+            "x"
           ],
           "native": {
             "nodes": [
@@ -609,29 +611,31 @@
     "code/model.py": "1d861379fbde775480089b129d5b42ad92b3b265d252912d5f922a8514578233",
     "code/postprocessing.py": "72ae83e42e63228763121ed8d177e6ac1c7cabcd663d93301cafa5371fe58da0",
     "code/preprocessing.py": "8600ef198da4880a86d8c238d66294cba20020ba7a2eb2d3feead4f3fac1e3ba",
-    "figures/decoder-A-assembled.svg": "4609ef952a9dab83acb8fbd84581199c836b7cfd8f5766f02a6131fecbe06812",
-    "figures/decoder-A-native.svg": "e2d86c6ebec4b16b5dbd04c9e065020f4b3a561d6db6d172cbf35c3f6076daa0",
-    "figures/embedding_tokenization-A-assembled.svg": "acdb22c63920c90e16be8bd706af44dd0586a1dbbf2e6f4e485e3b1650344c07",
-    "figures/embedding_tokenization-A-native.svg": "1652a235220f023cde0f68241e7f23b4cb236eb0ac7a5b9e30d8c297b43a66fa",
-    "figures/embedding_tokenization-B-assembled.svg": "9d7589de67cc2cd5e1d6718a15c8db80b3c2ffa4beb75e9cf685177277c46d53",
-    "figures/embedding_tokenization-B-native.svg": "362282645367c1d2a86cc7276597e697de3f2a40f08312a6bc43dd45ab53ff75",
-    "figures/encoder-A-assembled.svg": "03606cf42f57b68621c6f7a4a43a91a49c8aa0932d6240f07b77efe95de8e838",
-    "figures/encoder-A-native.svg": "c3e823fecefeea752dbbc7c7df63f6216c9812c7ea668b05101e501942734100",
-    "figures/forecast-assembled.svg": "a1545acf8e66ef5b0259ef83029f42aa2d9810c566ba199be9cb62dae9ba6211",
-    "figures/forecast-native.svg": "46bc47560eca1a6ff4742842c60b466e01308508afe6c7f3ec5139f61a9cb3a4",
+    "figures/decoder-A-assembled.svg": "9e7bdcb1f4c65f3f4aa57a1ad6fbd938da817d96f06f318af5f05c0f579c67d6",
+    "figures/decoder-A-native.svg": "34676cd21a741cd17930237adb5fcbaabcad95252be429ff788954597335acb3",
+    "figures/embedding_tokenization-A-assembled.svg": "93969eb9cee877c6a375bf20e586253b93baac9ae37bf8e3e4fb375cb5ed47f0",
+    "figures/embedding_tokenization-A-native.svg": "39778696af869bcf327c32f78bf33be6940b7e773e73168f57e7d9e74b54a3f6",
+    "figures/embedding_tokenization-B-assembled.svg": "a59a495aec98c5f7483cd9c0744e814dc2db578901eb7e6bdb19cfa443ab1e36",
+    "figures/embedding_tokenization-B-native.svg": "d724ee64b5bdc01ddea0caf3948d5fed08dd427a5e740cce654512b562004484",
+    "figures/encoder-A-assembled.svg": "21581f93d697d7835289006fe3d9ec7a1ad4883cdb5e4417e2564178840b83cd",
+    "figures/encoder-A-native.svg": "429ef6baac7f0f65a1c402cd5b46acdf58c1e325cb91277ed8fb50fd7f33c2d5",
+    "figures/forecast-assembled.svg": "511d9b828d0b0ffa34b4b09888f94b3487bcc10962a40556fb13862ac95ba417",
+    "figures/forecast-native.svg": "ca1830c5d02f17dca8e0d8de099fd8f9c960bd335cdf72292cb62bca5b382a69",
     "figures/forecast-trace.svg": "2e2f653f52aa814a056c73ee3e45688fa8ab5bb27dedef2cbaa5f2247bf3a841",
-    "figures/paper.svg": "773b9f01f6c7445f7f59fbb7f8ece86239d63750da1f1e1c13890b26ec414039",
-    "figures/postprocessing-A-assembled.svg": "8feaf5fff29f4b6a36d5dc59c6fd84f31dd6ee3fa5e4bbbdb33347f025c78d5e",
-    "figures/postprocessing-A-native.svg": "5d92c7e5f17efee93484430809ee2084b9f24e7de20bed85ca9c2b217bd5794a",
-    "figures/preprocessing-A-assembled.svg": "bd784dd8e6f1408dc120564b019e89a5ba93663b6e38032252ed97de590bdb04",
-    "figures/preprocessing-A-native.svg": "3c66d91097dc966400027805b0aa8b534a0ccb39125f13099132e960e38b2734"
+    "figures/paper.svg": "22c4e131d32e1ef2ab8e3983775123469b5225f64ba8a9d0badf82782ad920fc",
+    "figures/postprocessing-A-assembled.svg": "cf75839ef87abc656dbdf73e69fcfc08d9377a8fa3aba507cfd78a6cf1461f85",
+    "figures/postprocessing-A-native.svg": "79d9e62ecb4ecf016fe62394d4530ee0dbfc1844fdd11a1fbf1d6533c58496f2",
+    "figures/preprocessing-A-assembled.svg": "736dbad6a27bc5660ed3f573b2f2cfbdc38754329af6444f2d68f27a56aa0237",
+    "figures/preprocessing-A-native.svg": "4a594a6b103467e780c5065fbf14ebabc3bf8467568c8162ea846b9f826ca591"
   },
   "generator": {
     "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
-    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
-    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
-    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
-    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+    "papers.py": "84ae9134555770902077955cac9042b92052dbd87f2d46332a6d975dd06576f7",
+    "insights.py": "aaaf0bdf53abe70de663826623e2c8e87ef178fc2868401d8b2649f36db2af56",
+    "crops.py": "8ce1ff44f45b644e4cbb8f59910a80bee2c733c3a25fd1e03bf736c7d805a3a0",
+    "draw.py": "08e6a0d8a0d061845db86bd89609ed6ac834ceaed383296845b2e0acaffefb7c",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa",
+    "export.py": "7d88fafc3b8db6588f638385122fd532dad9941d6f8df7663768dc4d75133c7d"
   },
   "nn_viz": {
     "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",

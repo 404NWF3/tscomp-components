@@ -7,12 +7,14 @@
   "paper": {
     "title": "TimeMixer: Decomposable Multiscale Mixing for Time Series Forecasting",
     "url": "https://arxiv.org/pdf/2405.14616",
-    "ref": "Fig. 1 与式 (3) · p. 4",
+    "ref": "Fig. 1",
     "page": 4,
     "project": "https://github.com/kwuking/TimeMixer",
     "map": "figures/paper.svg",
     "source": "TimeMixer.py",
-    "digest": "bbf378cab03d16d3e7ae907f7b3cefbac89ae1504e036270578d5d496ffbd133"
+    "digest": "bbf378cab03d16d3e7ae907f7b3cefbac89ae1504e036270578d5d496ffbd133",
+    "image_digest": "f35472c020ac85927ee8c46247ea92afa609d28c951d957262aeb5280bace068",
+    "insight": "同一段历史经下采样形成多个时间尺度。**PDM** 在各尺度分解历史序列，把季节细节从细尺度传向粗尺度，把趋势信息从粗尺度传回细尺度。**多预测器混合（FMM）**让每个尺度分别预测同一段未来，再将各路结果相加。"
   },
   "config": {
     "task_name": "long_term_forecast",
@@ -222,9 +224,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "emb"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "emb"
@@ -318,8 +318,7 @@
             "dec",
             "s",
             "t",
-            "ff",
-            "res"
+            "ff"
           ],
           "native": {
             "nodes": [
@@ -615,29 +614,31 @@
     "code/timemixer_components/encoder.py": "fb99aebb66462e3160e3b2854103ab00ddac356be44ae2428097f4922e3e74a4",
     "code/timemixer_components/postprocessing.py": "2b055681f2ba64b24f3724bee835a8fc70fbb5bf67f35338aa6681b125f9bbb7",
     "code/timemixer_components/preprocessing.py": "ab01ab1841a822600dd13b834b5b8aae6f5ef911653197cba77227a2003bd6cd",
-    "figures/decoder-A-assembled.svg": "860f68527ccf9dca6af706760fe4e09dfba6642fab08361849f4b5186ee930cf",
-    "figures/decoder-A-native.svg": "84ada86897eabd5d31b051078cd94995da56d43b7a71ae02ac3e5270ab7bc07f",
-    "figures/embedding_tokenization-A-assembled.svg": "49dcd7432dba8a36ed244f6492d9918fc5839b9de4bb9ceabc5851a0ab6f92d1",
-    "figures/embedding_tokenization-A-native.svg": "f14e879f4ecbd29154c6946f7981556f28d79cba55ff05b8c470a05f02cc8336",
-    "figures/encoder-A-assembled.svg": "bf672175bc31fb7373712750dd20cc35601e9a28565243614be71a285c7c986b",
-    "figures/encoder-A-native.svg": "a00a9e3621b95dd2ae77e541be6306b3ed4104e0fd524c472fb7c286f4f5883e",
-    "figures/forecast-assembled.svg": "65852ff2f8caa4769dcfc660cb5182365521af95ecfdfec24432f6a9b0dfa7d1",
-    "figures/forecast-native.svg": "cffda2e83b48d6dcf8844d46f6b1c8f6d0c8abb242ec6b0e0322c37216267cdb",
+    "figures/decoder-A-assembled.svg": "cc8d17aed7fd14b3e61b5276195554a887c7ae1ebbfb822b9f28a5d70f84a1ca",
+    "figures/decoder-A-native.svg": "0506bf94e581020afaf8616657d423d4a2cfedb338acf5ea8007e2dc4fc5e990",
+    "figures/embedding_tokenization-A-assembled.svg": "aa353fb5c3351509b945ac45a3be9ad299a3b19dd605cbcb9c74866839954f21",
+    "figures/embedding_tokenization-A-native.svg": "e88b70f5cbaa986c89e69ef4495aed6864a38ac1bb2ab3ba1b3387d87ce8e072",
+    "figures/encoder-A-assembled.svg": "eecf17dce5be038fdfbd2edb1ef8a52b38c2e53078ef863132d20c3ae395cf01",
+    "figures/encoder-A-native.svg": "5be6d396e79d4091ace914ee0551d0f71988ead8f2fd543f1e9bb77dfd50a7eb",
+    "figures/forecast-assembled.svg": "1b6f1b2678f1086d185f9eef65439248b0a3ada0a732d76f5faf597e9c178eab",
+    "figures/forecast-native.svg": "3d115d74f0da1be38a0a6eb6c0a8424b0f24d1e634e14bf207bd420a00f9a41a",
     "figures/forecast-trace.svg": "1760623e252a8f5a58caa6b7829201cc70b5545f9559ec40376003a71b528aa3",
-    "figures/paper.svg": "a9120f0b6cf24b663a0fbfbfd09f0acf2ecf50f4da89e67a06643cbb7a9b2464",
-    "figures/postprocessing-A-assembled.svg": "030573cbe75fd3e72878253d6e10ca7d4f7f7a0dc94b6c3dbdd62796853956e9",
-    "figures/postprocessing-A-native.svg": "ad8264f218a6c866fae2094f7ac7f06ff09a824f036fcc2dc46f56c294cb4d7a",
-    "figures/preprocessing-A-assembled.svg": "64777714cf7212f3ca3e3e10cb6de26350badded6ebabaa2c6b93744ee12434f",
-    "figures/preprocessing-A-native.svg": "0f93a770d60618b4e413e511e376b117a2b1e78fc7d4b61e8bb48d527db3d8e3",
-    "figures/preprocessing-B-assembled.svg": "79eab5599e54a2b7eaaf925ef9fa636a3614782e1db7542d053cbaffe6d8f32d",
-    "figures/preprocessing-B-native.svg": "dbd3c1bdf6faed481725ea52efd5209c3b7df55bd2e148f635835a6347fdb277"
+    "figures/paper.svg": "2e4622b602c0839920a60a1da0b3d13785a3006794fdd0493a1249e4cdda93db",
+    "figures/postprocessing-A-assembled.svg": "fea225284be727b21e0c6e8c3820cb32a0d103b6d43dce05535a236d7f3e8a7e",
+    "figures/postprocessing-A-native.svg": "dc61b1371408c93a1e7c601f33dd2c4278cc33db720fb917ccabdf178eca1e80",
+    "figures/preprocessing-A-assembled.svg": "d3f7a69679b0df138e9a0a536a9bc305aa762f3b02f1f6d37e17ef9c4380de32",
+    "figures/preprocessing-A-native.svg": "8c0d0af0cbfb524d1225ab8c5476c301969c1094c758a10d46e942fcff665922",
+    "figures/preprocessing-B-assembled.svg": "0604c543a9fb938f8147fb023f80e1d831e62b2c8d7f877e304639a5fdef6a5c",
+    "figures/preprocessing-B-native.svg": "e015b8f9d56da7874f1e3f42e908f48732802d485f56fd087bf9ab4eab1fe803"
   },
   "generator": {
     "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
-    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
-    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
-    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
-    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+    "papers.py": "84ae9134555770902077955cac9042b92052dbd87f2d46332a6d975dd06576f7",
+    "insights.py": "aaaf0bdf53abe70de663826623e2c8e87ef178fc2868401d8b2649f36db2af56",
+    "crops.py": "8ce1ff44f45b644e4cbb8f59910a80bee2c733c3a25fd1e03bf736c7d805a3a0",
+    "draw.py": "08e6a0d8a0d061845db86bd89609ed6ac834ceaed383296845b2e0acaffefb7c",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa",
+    "export.py": "7d88fafc3b8db6588f638385122fd532dad9941d6f8df7663768dc4d75133c7d"
   },
   "nn_viz": {
     "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",

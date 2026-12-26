@@ -4,6 +4,8 @@
 
 预测参照包括 [Time-Series-Library](https://github.com/thuml/Time-Series-Library) 中的模型与层，以及实验项目的 DLinearBackbone 和 PatchTSTBackbone。相关上游声明见 [THUML 2021](notices/THUML-2021.txt)、[THUML 2022](notices/THUML-2022.txt)、[FEDformer](notices/FEDformer.txt) 和 [Apache 2.0](notices/Apache-2.0.txt)。各声明适用范围以对应的上游项目为准。下表链接原论文和作者项目，仅用于追溯设计来源。具体拆解参照以实验版本为准。
 
+`papers/` 仅收录用于逐项解释模型结构的论文图示，原图归各自作者及权利人所有。九张图截自下表所列论文，见 [页码、图号、裁剪坐标与文件摘要](tools/crops.py)。Crossformer 采用[作者发布的图 3](https://github.com/Thinklab-SJTU/Crossformer/blob/c10c8eadb153d1dd9798250967747ca3ebb81383/pic/HED.PNG)。网页叠加的定位框、中文说明与组件编号由本项目提供。
+
 | 模型 | 论文 | 作者项目 |
 |---|---|---|
 | Autoformer | [Autoformer: Decomposition Transformers with Auto-Correlation for Long-Term Series Forecasting](https://arxiv.org/pdf/2106.13008) | [代码](https://github.com/thuml/Autoformer) |

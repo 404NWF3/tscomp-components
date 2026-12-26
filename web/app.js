@@ -45,7 +45,7 @@ function toast(text){
   timer=setTimeout(()=>$('#toast').hidden=true,2500);
 }
 let state={}, current=null, lastFocus='', epoch=0;
-const filters=['view','batch','model','slot','q','hide','result'];
+const filters=['view','batch','model','slot','q','hide','result','depth'];
 const getView=()=>state.view==='tree'?'tree':'table';
 const openModels=new Set(['autoformer']);
 const saved={table:0,tree:0};
@@ -57,12 +57,12 @@ function hashFor(path,extras={}){
 }
 const replace=url=>history.replaceState(history.state,'',url);
 function go(url,from=null){history.pushState({from},'',url);route()}
-function poolLink(){return hashFor('pool',lastFocus?{selected:lastFocus}:{})}
-function enter(id){
+function poolLink(){return hashFor('pool',lastFocus?{selected:lastFocus,at:state.at}:{})}
+function enter(id,params={}){
   saved[getView()]=scrollY;
   lastFocus=id;
   replace(poolLink());
-  go(hashFor('item/'+id,{mode:'native'}),'pool');
+  go(hashFor('item/'+id,{mode:'native',...params}),'pool');
 }
 function back(){
   if(history.state?.from==='pool')history.back();
@@ -78,10 +78,10 @@ function match(row,except=''){
   if(state.result==='noop'&&row.kind!=='noop')return false;
   if(state.result==='pass'&&!row.evidence.includes('通过'))return false;
   if(/^#\d+$/.test(q))return num(row)===q;
-  return [nameOf(row),row.title,row.paper,row.role,row.code,row.model,...row.slots,...row.slots.map(s=>slots[s])].join(' ').toLowerCase().includes(q);
+  return [nameOf(row),row.title,row.paper,row.role,row.code,row.model,...(row.units||[]).map(u=>u.label),...row.slots,...row.slots.map(s=>slots[s])].join(' ').toLowerCase().includes(q);
 }
 function group(d){
-  return d.batch==='af13'?'历史拆解':'粗拆';
+  return d.batch==='af13'?'历史细拆':'粗拆 · '+(d.units.length?d.units.length+' 个关键步骤':'透传');
 }
 function tabs(){
   return '<div class="segments" aria-label="视图">'+['table','tree'].map((v,i)=>'<button data-view="'+v+'" aria-pressed="'+(v===getView())+'">'+ic(i?'tree':'grid')+(i?'结构图':'组件表')+'</button>').join('')+'</div>';
@@ -97,14 +97,15 @@ function renderPool(){
     select('result',{'':'全部结果',pass:'L1 通过',fail:'检查失败',noop:'透传'},state.result,'结果')+'</div>'+
     '<div class="meta"><div id="counts" aria-live="polite"></div><label><input id="hide" type="checkbox" '+(state.hide==='1'?'checked':'')+'> 隐藏透传</label><button class="plain" data-reset>重置</button></div>'+
     '<div id="items"></div></section></section>';
-  for(const k of filters.slice(1)){
+  for(const k of filters.slice(1).filter(key=>key!=='depth')){
     const input=$('#'+k);
-    input.oninput=()=>{state[k]=k==='hide'?(input.checked?'1':''):input.value;updatePool()};
+    input.oninput=()=>{if(k==='q'||k==='batch')delete state.depth;state[k]=k==='hide'?(input.checked?'1':''):input.value;updatePool()};
   }
   updatePool();
   requestAnimationFrame(()=>{
     if(current)return;
-    const target=$$('#items [data-id]').find(x=>x.dataset.id===lastFocus);
+    const targets=$$('#items [data-id]').filter(x=>x.dataset.id===lastFocus);
+    const target=targets.find(x=>x.dataset.at===state.at)||targets[0];
     scrollTo(0,saved[getView()]);
     if(target){
       target.focus({preventScroll:true});
@@ -113,6 +114,56 @@ function renderPool(){
     }
   });
 }
+// Functional containment in the archived definitions. The original classes
+// implement internals inline. A path is not a Python call or a split event.
+const archivePaths={
+  preprocessing:[[2],[1]],embedding_tokenization:[[3]],
+  encoder:[[8],[6],[4,1,5]],decoder:[[10],[9],[4,1,5]],
+  postprocessing:[[11,12,13]]
+};
+function historyBranch(slot,ids,marker){
+  const levels=archivePaths[slot];
+  const isStack=levels.length===3;
+  const labels=isStack?['堆栈','堆栈内的单层','单层内部']:slot==='preprocessing'?['初始化','直接调用']:['任务组件'];
+  const part=(n,i)=>{
+    const row=byID.get('af13/'+n);
+    const content='<em>#'+n+'</em>'+esc(row.role);
+    if(ids.has(row.id))return '<button '+marker(row)+' data-kind="af13" data-at="'+slot+'" title="'+esc(nameOf(row))+'">'+content+'</button>';
+    // Keep the chain visible as context when only the leaf matches.
+    return i<levels.length-1&&levels[i].length===1?'<span class="ancestor">'+content+'</span>':'';
+  };
+  let last=levels.findLastIndex(group=>group.some(n=>ids.has('af13/'+n)));
+  if(isStack&&ids.has("af13/7"))last=Math.max(last,0);
+  if(last<0)return '';
+  return '<div class="lineage"><small>历史细拆</small>'+levels.slice(0,last+1).map((group,i)=>{
+    let chain=group.map(n=>part(n,i)).join('');
+    if(isStack&&i===0&&ids.has('af13/7'))chain+='<small>堆栈末端</small>'+part(7,i);
+    return chain?'<div class="stage"><small>'+labels[i]+'</small>'+chain+'</div>':'';
+  }).join('')+'</div>';
+}
+function treeModel(model,title,items,marker,hitCount){
+  const ids=new Set(items.map(i=>i.id));
+  const all=rows.filter(i=>i.model===model&&i.batch==='coarse');
+  const total=all.reduce((n,row)=>n+row.units.length,0);
+  const hasArchive=items.some(i=>i.batch==='af13');
+  const hasSlots=items.some(i=>i.batch==='coarse');
+  const counts=hasSlots?'5 个槽位 · '+total+' 个关键步骤':'';
+  let html='<details class="branch" data-group="'+model+'" '+(openModels.has(model)||state.model||hitCount<=13?'open':'')+'><summary>'+ic('arrow')+esc(title)+
+    '<span class="tree-count">'+counts+(hasArchive?(hasSlots?' · ':'')+'独立细拆 13 项':hasSlots&&model!=='autoformer'?' · 暂无独立细拆记录':'')+'</span><small>命中 '+ids.size+' 项</small></summary>';
+  html+='<div class="trunk"><div class="levelhead"><b>第 1 层　模型槽位</b><b>第 2 层　槽内步骤'+(hasArchive?'与历史细拆':'')+'</b></div>';
+  for(const parent of all){
+    const s=parent.slots[0], own=ids.has(parent.id);
+    if((state.slot&&s!==state.slot)||!items.some(i=>i.slots.includes(s)))continue;
+    const title=own?'<button '+marker(parent)+' data-kind="coarse" title="'+esc(parent.name)+'">'+esc(parent.role)+ic('arrow')+'</button>':'';
+    const parts=own?parent.units.map((unit,i)=>'<button data-unit="'+parent.id+'" data-index="'+i+'" class="'+(unit.label.includes('中断')?'interrupted':'')+'" title="在拆解图中定位'+esc(unit.label)+'">'+esc(unit.label)+'</button>').join(''):'';
+    html+='<div class="limb"><div class="parent"><button class="slot" data-slot="'+s+'" aria-label="筛选'+slots[s]+'">'+badge(s)+'</button>'+title+'</div><div class="children">'+
+      (own?'<div class="computations"><small>'+(parts?parent.units.length+' 个步骤':'透传')+'</small>'+(parts||'<span>预测路径没有独立计算</span>')+'</div>':'')+
+      (hasArchive?historyBranch(s,ids,marker):'')+'</div></div>';
+  }
+  if(hasArchive)html+='<p class="tree-note">虚线框按历史定义的功能范围排列。堆栈和单层在各自文件内实现，同一编号可在多处出现。#12、#13 属于非预测任务。</p>';
+  return html+'</div></details>';
+}
+
 function updatePool(){
   const hits=rows.filter(r=>match(r));
   if(lastFocus&&!hits.some(r=>r.id===lastFocus)){lastFocus='';toast('当前组件已被筛掉')}
@@ -131,16 +182,13 @@ function updatePool(){
     el.innerHTML='<table><thead><tr><th>组件定义</th><th>来源模型</th><th>所属板块</th><th>位置</th><th>验证证据</th><th></th></tr></thead><tbody>'+
       hits.map(d=>'<tr '+(lastFocus===d.id?'class="active"':'')+'><td><button '+marker(d)+'><span class="role">'+(num(d)?'<em>'+num(d)+'</em>':'')+esc(d.role)+'</span><code>'+esc(d.name)+'</code></button></td><td>'+esc(d.title)+'<small>'+group(d)+'</small></td><td><div class="tags">'+d.slots.map(badge).join('')+'</div></td><td>'+d.locations+'</td><td>'+status(d)+(d.caveat?'<small>'+esc(d.caveat)+'</small>':'')+'</td><td>'+ic('arrow')+'</td></tr>').join('')+'</tbody></table>';
   } else {
-    let markup='<div class="treehead">实线为粗拆，虚线为历史功能对照。同一组件可出现在多个板块。</div>';
+    const shallow=state.depth==='1'&&coarse.length>0;
+    el.classList.toggle('shallow',shallow);
+    let markup='<div class="treehead"><div><b>结构分两层展示</b>点击槽内步骤可在拆解图中定位。<br>层级按代码结构整理，实验未记录拆解轮次。L1、L2 是验证等级。</div>'+
+      (coarse.length?'<div class="segments" aria-label="结构深度"><button data-depth="1" aria-pressed="'+shallow+'">只看第 1 层</button><button data-depth="2" aria-pressed="'+(!shallow)+'">展开第 2 层</button></div>':'')+'</div>';
     for(const [k,title] of models){
-      const items=hits.filter(r=>r.model===k);if(!items.length)continue;
-      markup+='<details class="branch" data-group="'+k+'" '+(openModels.has(k)||state.model||hits.length<=13?'open':'')+'><summary>'+ic('arrow')+esc(title)+'<small>'+items.length+' 项</small></summary><div class="trunk">';
-      for(const [s,label] of Object.entries(slots)){
-        const leaves=items.filter(d=>d.slots.includes(s));
-        if(!leaves.length||state.slot&&s!==state.slot)continue;
-        markup+='<div class="limb"><button class="slot" data-slot="'+s+'" aria-label="筛选'+label+'">'+badge(s)+'</button><div>'+leaves.map(d=>'<button '+marker(d)+' data-kind="'+d.batch+'" title="'+esc(nameOf(d))+'">'+(num(d)?'<em>'+num(d)+'</em>':'')+esc(d.role)+'<small>'+esc(d.name)+'</small></button>').join('')+'</div></div>';
-      }
-      markup+='</div></details>';
+      const items=hits.filter(r=>r.model===k);
+      if(items.length)markup+=treeModel(k,title,items,marker,hits.length);
     }
     el.innerHTML=markup;
     for(const node of $$('.branch')) node.ontoggle=()=>{if(node.isConnected)node.open?openModels.add(node.dataset.group):openModels.delete(node.dataset.group)};
@@ -166,12 +214,16 @@ function showDetail(){
   main.innerHTML='<article><div class="detailNav"><button class="plain" data-back>'+ic('back')+'返回组件池</button><span>'+esc(d.title)+' / '+batchNames[d.batch]+'</span><div class="actions"><button data-locate="table">'+ic('grid')+'组件表</button><button data-locate="tree">'+ic('tree')+'结构图</button><button data-share>'+ic('link')+'复制链接</button></div></div>'+
     '<div class="heading"><div><h1>'+(num(d)?'<em>'+num(d)+'</em>':'')+esc(d.role)+'</h1><code>'+esc(d.name)+'</code></div>'+link(codeUrl(d),ic('code')+'拆解代码','button')+'</div>'+
     '<div class="facts">'+d.slots.map(badge).join('')+(d.batch==='af13'?'<span>跨批次功能对照</span>':'')+'<span>轮次未记录</span><span id="task"></span>'+status(d)+'</div>'+
-    '<section id="source"><div class="sectionhead"><h2>组件来源</h2><span>'+esc(m.paper.ref)+'</span>'+link(m.paper.url+(m.paper.page?'#page='+m.paper.page:''),'论文原文')+link(m.paper.project,'作者项目')+'</div>'+
-    '<p class="paper-title">'+esc(m.paper.title)+'</p><div class="paperbox"><div class="plateTitle"><b>'+esc(m.name)+' · 论文架构全貌</b>'+
-    '<span>'+(d.model==='crossformer'?'依据作者项目重绘':'依据论文重绘')+'</span>'+zoomBtn('paper')+'</div><div id="paper" class="plot"></div><div id="paperCaption"></div></div></section>'+
+    '<div id="trail"></div>'+
+    '<section id="source"><div class="sectionhead"><h2>组件来源</h2>'+link(m.paper.url+(m.paper.page?'#page='+m.paper.page:''),'论文原文')+link(m.paper.project,'作者项目')+'</div>'+
+    '<p class="paper-title">'+esc(m.paper.title)+'</p>'+
+    '<div class="paperbox"><div class="plateTitle"><b>'+esc(m.name)+' · '+(d.model==='crossformer'?'作者原图':'论文原图')+'</b>'+
+    '<span>'+esc(m.paper.ref)+' · 第 '+m.paper.page+' 页</span>'+zoomBtn('paper')+'</div>'+
+    '<div class="sourceGrid"><div id="paper" class="plot"></div><div class="insight"><h3>架构创新</h3><p>'+esc(m.paper.insight).replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>')+'</p>'+
+    '<div id="paperCaption"></div></div></div></div></section>'+
     '<section id="architecture"><div class="sectionhead"><h2>架构对比</h2><div class="segments">'+['native','assembled'].map((v,i)=>'<button data-mode="'+v+'">'+(i?'拆解模式':'原版模式')+'</button>').join('')+'</div></div>'+
     '<div class="comparator"><div id="selectors"></div><div class="plates"><div class="overview"><div class="plateTitle"><b id="modelHeading"></b>'+zoomBtn('model','放大整图')+'</div><div id="model" class="plot"></div></div>'+
-    '<div class="detail"><div class="plateTitle"><b id="focusHeading"></b>'+zoomBtn('focus','放大局部')+'</div><div id="focus" class="plot"></div><div id="variant"></div></div></div>'+
+    '<div class="detail"><div class="plateTitle"><b id="focusHeading"></b>'+zoomBtn('focus','放大局部')+'</div><div id="unitNav"></div><div class="spaceAbove"></div><div id="focus" class="plot"></div><div id="variant"></div><div class="spaceBelow"></div></div></div>'+
     '<div class="loc"><div id="ref"></div><div id="path"></div></div></div><p class="note"><b>边界说明</b> '+esc(r.note)+'</p><details id="steps"><summary>查看计算步骤与输入输出</summary><div></div></details></section>'+
     '<section id="checks"><h2>验证证据</h2>'+evidence()+'</section>'+
     '<details class="metaDetails"><summary>实验来源、配置与文件定位</summary><div>'+
@@ -218,6 +270,7 @@ function inline(svg,key){
 function markNodes(id,paper=false){
   const pane=$('#'+id), active=paper?site.regions:site[mode].nodes;
   for(const el of pane.querySelectorAll('[data-node-id]')){
+    el.classList.remove('chosen','related');
     const node=el.dataset.nodeId;
     const hits=r.sites.filter(s=>(paper||s.task===site.task)&&(paper?s.regions:s[mode].nodes).includes(node));
     if(!hits.length)continue;
@@ -233,6 +286,22 @@ function markNodes(id,paper=false){
     }
   }
 }
+function contextPath(unit){
+  const slot=d.id==='af13/1'?(site.id==='A'?'preprocessing':site.id<'D'?'encoder':'decoder'):
+             d.slots.length>1&&site.id!=='A'?'decoder':d.slots[0];
+  const parts=[esc(d.title),esc(slots[slot])];
+  if(d.batch==='af13'){
+    for(const stage of archivePaths[slot]){
+      if(stage.includes(Number(d.id.split('/')[1])))break;
+      const ancestor=byID.get('af13/'+stage[0]);
+      if(!ancestor||d.id==='af13/7'&&parts.length>2)break;
+      parts.push('<button class="plain" data-parent="'+ancestor.id+'">'+num(ancestor)+' '+esc(ancestor.role)+'</button>');
+    }
+  }
+  parts.push(esc(num(d)+' '+d.role));
+  if(unit)parts.push('<b>'+esc(unit.label)+'</b>');
+  return '<strong>'+(d.batch==='af13'?'历史功能位置':'拆解位置')+'</strong>'+parts.join(ic('arrow'));
+}
 function paint(){
   const graph=m.graphs[site.task], orig=mode==='native', hist=d.batch==='af13';
   const variant=!orig&&independent&&site.independent?'independent':mode;
@@ -243,42 +312,77 @@ function paint(){
   const patched=['af13/4','af13/5'].includes(d.id);
   const rev=orig?'原生计算':variant==='independent'?'独立定义 · 原文件':stand?'独立组件':patched?'TestF · 修补版':d.kind==='span'?'叶子实现 · 未调用该类':'拆解实现';
   $('#task').textContent=tasks[site.task]+(site.task==='forecast'?' · '+m.config.seq_len+' → '+m.config.pred_len:' · 静态分支');
-  $('#paper').innerHTML=inline(m.svg[m.paper.map],'paper');
+  if(!$('#paper svg')){
+    $('#paper').innerHTML=inline(m.svg[m.paper.map],'paper');
+    const svg=$('#paper svg'), bitmap=document.createElementNS(svg.namespaceURI,'image');
+    bitmap.setAttribute('href',m.paper.image);
+    bitmap.setAttribute('width','100%');
+    bitmap.setAttribute('height','100%');
+    svg.querySelector('title').after(bitmap);
+    // The paper prints the two FFNs with the same label. Keep A/B anchored
+    // to the real crop, including when the whole figure is enlarged.
+    if(d.id==='af13/5'){
+      for(const pos of r.sites){
+        const g=svg.querySelector('[data-node-id="'+pos.regions[0]+'"]');
+        const box=g.querySelector('rect').getBBox();
+        const size=svg.viewBox.baseVal.width*.026;
+        const tag=document.createElementNS(svg.namespaceURI,'g');
+        tag.setAttribute('class','paperBadge');
+        tag.setAttribute('transform','translate('+box.x+' '+(box.y-size-4)+') scale('+size/20+')');
+        tag.innerHTML='<path d="M0 0h20v20H0Z"/><text x="10" y="15" text-anchor="middle" font-size="14" font-weight="700">'+pos.id+'</text>';
+        g.append(tag);
+      }
+    }
+  }
   markNodes('paper',true);
   $('#paperCaption').innerHTML=site.regions.length?
-    '<span>框选表示论文中的功能位置</span>'+r.sites.map(s=>siteBtn(s,site)).join(''):
+    '<span>'+(d.id==='coarse/informer/embedding_tokenization'?'框选对应输入，图中未单列嵌入层':'蓝框标出对应的功能区域')+'</span>'+r.sites.map(s=>siteBtn(s,site)).join(''):
     '<span>'+(stand?'论文预测架构未展示该任务分支':d.kind==='noop'?'当前任务无独立计算，论文未单列':'论文未单列这一计算')+'，下方可查看源码位置。</span>';
   $$('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.mode===mode));
   $('#selectors').innerHTML='<span class="label">位置</span>'+r.sites.map(s=>siteBtn(s,site)).join('')+
-    (site.layers>1?select('layer',Object.fromEntries(Array.from({length:site.layers},(_,i)=>[i+1,'第 '+(i+1)+' 层'])),String(layer),'层号'):'')+'<span class="read">nn_viz　↑ 自下向上读图</span>';
+    (site.layers>1?select('layer',Object.fromEntries(Array.from({length:site.layers},(_,i)=>[i+1,'网络第 '+(i+1)+' 层'])),String(layer),'层号'):'')+'<span class="read">nn_viz　↑ 自下向上读图</span>';
   if($('#layer'))$('#layer').onchange=ev=>{layer=Number(ev.target.value);paint();$('#layer').focus({preventScroll:true})};
   $('#modelHeading').textContent=primary;
   $('#focusHeading').textContent=site.label+suffix+' · '+rev;
   $('#model').innerHTML=inline(m.svg[graph[mode]],'model');
   $('#focus').innerHTML=inline(m.svg[local.detail],'detail');
   markNodes('model');
+  const unit=variant==='assembled'&&d.units?.find(u=>u.site===site.id&&u.step===Number(state.step));
+  $('#trail').innerHTML=contextPath(unit);
+  $('#unitNav').innerHTML=variant==='assembled'&&d.units?.length?
+    '<span>槽内步骤</span>'+d.units.map((u,i)=>'<button data-jump="'+i+'" aria-pressed="'+(u===unit)+'">'+esc(u.label)+'</button>').join(''):'';
+  const pointer=unit && $('#focus [data-step="'+unit.step+'"]');
+  if(pointer){
+    pointer.classList.add('landmark');
+    $('#focusHeading').textContent+=' · '+unit.label;
+  }
   const overview=$('#model svg'), bounds=overview.viewBox.baseVal;
-  overview.style.maxWidth=Math.round(Math.min(bounds.width*1.18,850*bounds.width/bounds.height))+'px';
+  const boxes=$$('#model .chosen').map(n=>n.getBBox());
+  const center=(Math.min(...boxes.map(b=>b.y))+Math.max(...boxes.map(b=>b.y+b.height)))/2;
+  const bias=Math.min(.92,Math.max(.08,(center/bounds.height-.2)/.6));
+  $('.spaceAbove').style.flexGrow=bias;
+  $('.spaceBelow').style.flexGrow=1-bias;
+  overview.style.maxWidth=Math.round(Math.min(bounds.width*1.18,655*bounds.width/bounds.height))+'px';
   $('#variant').innerHTML=!orig&&site.independent?'<button data-toggle="raw">'+(independent?'返回 TestF 实际装配':'查看独立定义'+(patched?'（未修补）':''))+'</button>':'';
   const path=stand?'此任务无整模装配记录':hist?'TestF · '+m.verifier+' 389–400 行':(m.wrapper?m.wrapper[0]+' · '+m.wrapper[1]+' 行':'验证脚本回装')+'　L2 '+m.l2_spans.map(x=>x.join('–')).join('、')+' 行';
   $('#ref').innerHTML='<b>'+esc(rev)+'</b>　<code>'+esc(local.source)+'</code>　'+(orig?zoomBtn('trace','查看源码解析图'):link(codeUrl(d),'打开组件文件'));
   let layerInfo='';
   if(hist && ['af13/4','af13/5','af13/6','af13/9'].includes(d.id)){
     const encoder=site.layers>1;
-    layerInfo='　·　权重来源 '+(encoder?'encoder.attn_layers.'+(layer-1):'decoder.layers.0');
+    layerInfo=variant==='independent'&&patched?'　·　原始独立检查仅使用编码器第 1 层权重，其他位置为静态推导':'　·　权重来源 '+(encoder?'encoder.attn_layers.'+(layer-1):'decoder.layers.0');
   }else if(d.model==='crossformer' && d.slots[0]==='decoder'){
     layerInfo='　·　本层取 E'+(layer-1)+' 作 K / V，长度 '+[8,8,4][layer-1];
   }else if(site.layers>1)layerInfo='　·　重复层索引 '+(layer-1)+'（从 0 开始）';
-  $('#path').textContent=(orig?'nn_viz 源码解析与人工核对 · '+m.paper.source:path)+layerInfo+'　·　图中形状为静态推导'+(!orig&&d.kind==='span'?'。左侧为叶子装配范围，独立实现只在右侧展示。':'');
+  $('#path').textContent=(orig?'nn_viz 源码解析与人工核对 · '+m.paper.source:path)+layerInfo+'　·　形状由代码推导，波形和网格为示意'+(!orig&&d.kind==='span'?'。左侧为叶子装配范围，独立实现只在右侧展示。':'');
   $('#steps div').innerHTML='<ol>'+local.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>'+
     (r.interface?'<h3>拆解时声明的接口</h3>'+r.interface.map(s=>'<p>'+esc(s)+'</p>').join(''):'');
-  replace(hashFor('item/'+d.id,{task:site.task,site:site.id,layer,mode,raw:variant==='independent'?'1':''}));
+  replace(hashFor('item/'+d.id,{task:site.task,site:site.id,layer,mode,step:unit?.step,raw:variant==='independent'?'1':''}));
   main.dataset.ready=d.id;
 }
 function setSite(key,jump=false){
   const next=r.sites.find(s=>s.id===key);
   if(!next)return;
-  if(site!==next){site=next;layer=1;independent=false}
+  if(site!==next){delete state.step;site=next;layer=1;independent=false}
   paint();
   if(jump)$('#architecture').scrollIntoView({block:'start'});
   $('#selectors [aria-pressed=true]').focus({preventScroll:true});
@@ -307,6 +411,7 @@ async function route(){
     layer=Math.min(site.layers,Math.max(1,parseInt(state.layer,10)||1));
     independent=mode==='assembled'&&state.raw==='1'&&!!site.independent;
     showDetail();
+    if($('#focus .landmark'))requestAnimationFrame(()=>$('#focus .landmark')?.scrollIntoView({block:'center'}));
     if((state.site&&site.id!==state.site)||(state.task&&state.task!==site.task))toast('该位置已更新，请重新选择');
     main.setAttribute('tabindex','-1'); main.focus({preventScroll:true});
   }catch(e){
@@ -351,11 +456,16 @@ document.addEventListener('click',async ev=>{
     catch{window.prompt('复制定位链接',location.href)}
   }
   else if('back' in a)back();
-  else if(a.locate){state.view=a.locate;replace(poolLink());route()}
+  else if(a.locate){if(a.locate==='tree')delete state.depth;state.view=a.locate;replace(poolLink());route()}
   else if(a.point)setSite(a.point,!!el.closest('#paper'));
   else if(a.site)setSite(a.site,!!el.closest('#paperCaption'));
-  else if(a.mode){if(mode!==a.mode){mode=a.mode;independent=false;paint()}}
+  else if(a.mode){if(mode!==a.mode){delete state.step;mode=a.mode;independent=false;paint()}}
   else if(a.toggle){independent=!independent;paint();$('#variant button')?.focus({preventScroll:true})}
+  else if(a.depth){
+    state.depth=a.depth==='1'?'1':'';
+    updatePool();
+    $('#items [data-depth="'+a.depth+'"]').focus({preventScroll:true});
+  }
   else if(a.view){saved[getView()]=scrollY;state.view=a.view;renderPool()}
   else if('reset' in a){state={view:getView()};lastFocus='';saved[getView()]=0;renderPool()}
   else if('model' in a || 'slot' in a){
@@ -363,8 +473,30 @@ document.addEventListener('click',async ev=>{
     else state.slot=state.slot===a.slot?'':a.slot;
     saved[getView()]=0;renderPool();
   }
-  else if(a.id)enter(a.id);
-  else if(el.tagName==='TR'&&el.querySelector('[data-id]'))enter(el.querySelector('[data-id]').dataset.id);
+  else if(a.parent){
+    replace(hashFor('item/'+a.parent,{mode}));route();
+  }
+  else if(a.jump){
+    const u=d.units[Number(a.jump)];
+    if(site.id!==u.site){site=r.sites.find(s=>s.id===u.site);layer=1}
+    state.step=u.step;
+    paint();
+    $('#unitNav [aria-pressed=true]').focus({preventScroll:true});
+    $('#focus .landmark').scrollIntoView({block:'nearest'});
+  }
+  else if(a.unit){
+    delete state.at;
+    const u=byID.get(a.unit).units[Number(a.index)];
+    enter(a.unit,{mode:'assembled',site:u.site,step:u.step});
+  }
+  else if(a.id){
+    const target=byID.get(a.id);
+    state.at=a.at||state.slot;
+    const loc=target.slots.indexOf(state.at);
+    const point=target.id==='af13/1'&&state.at==='decoder'?'D':loc>0?'B':'A';
+    enter(a.id,{site:point});
+  }
+  else if(el.tagName==='TR')el.querySelector('[data-id]')?.click();
 });
 window.addEventListener('keydown',ev=>{
   if(dialog.open)return;

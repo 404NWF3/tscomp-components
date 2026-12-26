@@ -7,12 +7,14 @@
   "paper": {
     "title": "TimesNet: Temporal 2D-Variation Modeling for General Time Series Analysis",
     "url": "https://arxiv.org/pdf/2210.02186",
-    "ref": "Fig. 3 · p. 5 · 式 (4–6) 见 pp. 4–5",
+    "ref": "Fig. 3",
     "page": 5,
     "project": "https://github.com/thuml/TimesNet",
     "map": "figures/paper.svg",
     "source": "TimesNet.py",
-    "digest": "f64c4bed1fd7347090044a0163bd4209c9f9ec1c1b19ceff47842df36b64bba7"
+    "digest": "f64c4bed1fd7347090044a0163bd4209c9f9ec1c1b19ceff47842df36b64bba7",
+    "image_digest": "5cb92034d2884afed84d8d3fc26ff2980697397b3aa28e84bfd011917bcfaa98",
+    "insight": "**TimesBlock** 从频谱中选出多个主要周期，按每个周期分别折叠序列。二维卷积由此能同时观察一个周期内部的变化，以及不同周期间相同位置的变化。各路结果展开回时间轴，再按归一化的频谱振幅加权合并。"
   },
   "config": {
     "task_name": "long_term_forecast",
@@ -173,9 +175,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "emb"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "emb",
@@ -454,9 +454,7 @@
           "label": "预测路径",
           "layers": 1,
           "task": "forecast",
-          "regions": [
-            "y"
-          ],
+          "regions": [],
           "native": {
             "nodes": [
               "head",
@@ -534,27 +532,29 @@
     "code/postprocessing.py": "f00f4ea4bb669667d49c53bbd20927939a88695f772d2eb2db5a998ccfbe68f3",
     "code/preprocessing.py": "6d24b3ebfc028e35e5946dace953daeb429d1727953694929d1bffb45b9493dd",
     "code/timesnet_assembled.py": "f8ea10d952caa42f9c77ca3eeac89767b080c54038a7dadbb688fc14f39791dd",
-    "figures/decoder-A-assembled.svg": "a8aae6f0735abb0f8848620764d22d928cf7a872f49e493f3299aba8f748b6cc",
-    "figures/decoder-A-native.svg": "eff71692df1366add22cc1ea5efdfbf61f04ee128b77532434b043e1d4adcefb",
-    "figures/embedding_tokenization-A-assembled.svg": "5aa09e44bf518846db9968eb6673209cff7433209ef9a1ced75e17e65f442a7f",
-    "figures/embedding_tokenization-A-native.svg": "d3ed52200c0c1aae7f32468fdf1550aa8da91dd856cd3f8002f622b95acef257",
-    "figures/encoder-A-assembled.svg": "fe0e7a886f1ddd29f2045f676518f100e3432d30b6cd17b26bd98d68af46fba6",
-    "figures/encoder-A-native.svg": "ae3799ee22e55b10d02613604937502bc38b73173d7a8ac64b65577496f95971",
-    "figures/forecast-assembled.svg": "1b8091d8d0e536de2199d42978e297994603a03f735a62e5c82ba343637d1453",
-    "figures/forecast-native.svg": "e93d87287e5d9231b645ad0784d13d4c10d412883e702b7d4e5229dbbb89f44b",
+    "figures/decoder-A-assembled.svg": "2535be54dc879b0a0433bbd39f2468b85315620436d7725552d1dde809dae7a3",
+    "figures/decoder-A-native.svg": "b0b1e4a0ea64d6c6c4750b7454a9250d6f6528d65b0dfd871f5e65822ae568f3",
+    "figures/embedding_tokenization-A-assembled.svg": "5d3ffc2dcbbefc054dc79ac46b0d0c338133ef473ea5248b64e3eef3506fa88a",
+    "figures/embedding_tokenization-A-native.svg": "a7838bc5d3ce8b059a68bd3f50d400ea0b5c6842492324bb4039743bddcf39a8",
+    "figures/encoder-A-assembled.svg": "c49a9374e5772e7605c36c12df2e7df7c06d4af01ff032bc4009548622a74c86",
+    "figures/encoder-A-native.svg": "d55e9c8ca73354891d2fa018a414e9347b8d071429c1a6d701a759cbe46a49bb",
+    "figures/forecast-assembled.svg": "e95d229b41aa8df7f6568febf04e3877dc7027df94dd0f04cbbc77a1cbd382f9",
+    "figures/forecast-native.svg": "8f5b4e2e24c56123f7ad479d78980fb1221a1781c438a54985e0b15c4e8080b9",
     "figures/forecast-trace.svg": "d867a7323eabf5ac69b8b9886dc0dcb78fce64aebb58036fc2ae7971672c7785",
-    "figures/paper.svg": "d5e7792d4d6b7c3e622140c4dd2f47c4170ad0614f3894cf5d39a001cd46dd14",
-    "figures/postprocessing-A-assembled.svg": "1536a98698252879634b0d42ab9c5145b3ce18cdacd1bcbfb6ab6ec8d8e9d2b0",
-    "figures/postprocessing-A-native.svg": "7f828aa8c40a869f854ddd7106e754711af9552b2680b07f43ba3ff7c680d195",
-    "figures/preprocessing-A-assembled.svg": "27bdecb935e1f0bc25a86fefe5ba6b6f7116c93e021db276cf782691a97fa516",
-    "figures/preprocessing-A-native.svg": "d85df98821f5ecf49a30ed7d5fffb0d2a32bfe532c6b6e822da7a65fae627738"
+    "figures/paper.svg": "a29cf7f1de1907d9c1de5edeea26c3911a4066c835a521d5ba33fade71317f56",
+    "figures/postprocessing-A-assembled.svg": "69e49718d93dd8aed6d37546091bed5abe52d99c4ef9ce260785a1a240db1f44",
+    "figures/postprocessing-A-native.svg": "b51c5200edbbb1090a143bc0e5785393d029df3a690c20e5c55550cf7f932c11",
+    "figures/preprocessing-A-assembled.svg": "3aaa5fafdd83c0f4742970b97c12a3e15e7a90dbd933a118be8625f0b41088cd",
+    "figures/preprocessing-A-native.svg": "450e5c635b79919f67ee17e4cc04156e93a85bef011ac7ac85d1af3af3b9fe7f"
   },
   "generator": {
     "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
-    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
-    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
-    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
-    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+    "papers.py": "84ae9134555770902077955cac9042b92052dbd87f2d46332a6d975dd06576f7",
+    "insights.py": "aaaf0bdf53abe70de663826623e2c8e87ef178fc2868401d8b2649f36db2af56",
+    "crops.py": "8ce1ff44f45b644e4cbb8f59910a80bee2c733c3a25fd1e03bf736c7d805a3a0",
+    "draw.py": "08e6a0d8a0d061845db86bd89609ed6ac834ceaed383296845b2e0acaffefb7c",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa",
+    "export.py": "7d88fafc3b8db6588f638385122fd532dad9941d6f8df7663768dc4d75133c7d"
   },
   "nn_viz": {
     "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",

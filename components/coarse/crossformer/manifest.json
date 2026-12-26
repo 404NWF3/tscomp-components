@@ -7,12 +7,14 @@
   "paper": {
     "title": "Crossformer: Transformer Utilizing Cross-Dimension Dependency for Multivariate Time Series Forecasting",
     "url": "https://openreview.net/pdf?id=vSVLM2j9eie",
-    "ref": "作者项目 · Fig. 1–3",
-    "page": null,
+    "ref": "Fig. 3",
+    "page": 5,
     "project": "https://github.com/Thinklab-SJTU/Crossformer",
     "map": "figures/paper.svg",
     "source": "Crossformer.py",
-    "digest": "f5892f70eb3fc320f69fa0a9b2019b68537cc5a5e5aa2ec544c15127b19e36f0"
+    "digest": "f5892f70eb3fc320f69fa0a9b2019b68537cc5a5e5aa2ec544c15127b19e36f0",
+    "image_digest": "e5edc510fc0e1ddf59e816ca5cd2aa3b4403c1b74766712a8b7529f141389116",
+    "insight": "**DSW 嵌入**沿每个变量的时间轴分段。**双阶段注意力（TSA）**先关联同一变量的不同时段，再通过少量路由向量在变量之间交换信息。编码器逐级合并相邻片段，解码器将各尺度的预测相加。图 3 示意三层编码、四层解码，本次实验用两层编码、三层解码。"
   },
   "config": {
     "task_name": "long_term_forecast",
@@ -599,27 +601,29 @@
   ],
   "files": {
     "code/crossformer_slots.py": "721fd5fdefac193e544dc2752dc6e4c506eb7c5b0dd4c1019ecb1e93b948d63f",
-    "figures/decoder-A-assembled.svg": "5eab9db901e12c417687413dbc269277d96e6bec2cfc40fab86cb53705857d04",
-    "figures/decoder-A-native.svg": "3da429fbf411378d3cc9c0d032a1d9c3fa7c156959df4e4856ca3b821c3dc097",
-    "figures/embedding_tokenization-A-assembled.svg": "49e4c0d3f2f0420fa7aa9b8e0ccbb3acebcbc3758c796d72a8d843dbf92f675f",
-    "figures/embedding_tokenization-A-native.svg": "fae4649a546aba7bb7264b0ce83a6859a2aef67f5292efc1f987184d806361a1",
-    "figures/encoder-A-assembled.svg": "39eda33e19595e3bc1013141d0ec9f8b3ab0cfcfb787931ced91559015dd5c1a",
-    "figures/encoder-A-native.svg": "aefafe05df74708fe0c43da92e6f2e6194d12a9e2e048fb8c8c62f680b85d60a",
-    "figures/forecast-assembled.svg": "ba695d11171deb326a60fd1dac461d5c15c187412ce860b2f509f54955f87b4d",
-    "figures/forecast-native.svg": "8134a26dde8fde42ea243020c2aa2345699d760c39e03acbfd756c8dc9a3dcc9",
+    "figures/decoder-A-assembled.svg": "0433a44ff9bc2ff4fcda50ec3a93f970d6015b2be17f5ac5153a4fb3383d3136",
+    "figures/decoder-A-native.svg": "8fa4ed5dbe56d7b356f57a5ac12688ec76026e5cd427b8e523a691815ac23c29",
+    "figures/embedding_tokenization-A-assembled.svg": "1921ec42e40afbd7f57eab97dd2c1f6290a40fe7bfbd5ccda6f5016ecdb8a694",
+    "figures/embedding_tokenization-A-native.svg": "2ba8bf9689732e59e6491edccae3eafa00a51dd9e32acee9781a325debb9d301",
+    "figures/encoder-A-assembled.svg": "8c16d809cc57c9808656a104881f83b92757ba89da3595d666e1cc07eb0386d4",
+    "figures/encoder-A-native.svg": "748734f0d7c5ead00626e77ddc8b346b6601ae5258b377216c9caa5f71acd551",
+    "figures/forecast-assembled.svg": "1f84f73d4e68e057131dbb6d402d1e8e3923c3b64aefc285025737bc27884760",
+    "figures/forecast-native.svg": "8fdf5b9af5946fe1478d99ce95229ff2b06e4fd7af0b58ac7f7217bd7799bf19",
     "figures/forecast-trace.svg": "e602450cd9e0044ed1498c70442d7dc91ee1c2840b72aa97f5c190a520e58b68",
-    "figures/paper.svg": "2a088d94eeff0bf17f2fa92e831467c2dd3fab4dec17f70fa2cc9514682bd771",
-    "figures/postprocessing-A-assembled.svg": "bfc51feb84f22dab9503c3b473f15f6e7ae5c6861d3433cf3a942a8daa47702b",
-    "figures/postprocessing-A-native.svg": "48a0ab56a713100313d252e77c0951f0fd98d4f7c8149ed6a0c5314229d035dc",
-    "figures/preprocessing-A-assembled.svg": "52b7a7bd27987762156b37cfb042db27070d664405e922fed5ad8626999a3a44",
-    "figures/preprocessing-A-native.svg": "323246f73f9ee8ae7f546dbec3e463532066378fd64c5747c9f87e186b6fca3a"
+    "figures/paper.svg": "d20d5f5224ae34c249c023e5163091fdc1b633b9248c0da91bc1e84d6684840d",
+    "figures/postprocessing-A-assembled.svg": "a3bd5149bd98530adec5cbe8955f73075c6395a2360c549c9296980438a1cc3d",
+    "figures/postprocessing-A-native.svg": "07ffa5bdad26b33e05444fcdb98c520bbbf09a459ca69b10a46ed7ec8c38ced4",
+    "figures/preprocessing-A-assembled.svg": "3eac9c87576fc0c4976556b280cf1b912a9c328e37678db1ebab77c76af9effa",
+    "figures/preprocessing-A-native.svg": "62a9c3b87971a6a6372b021b70d074e43705565b1b136af59bf368f44564cb62"
   },
   "generator": {
     "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
-    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
-    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
-    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
-    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+    "papers.py": "84ae9134555770902077955cac9042b92052dbd87f2d46332a6d975dd06576f7",
+    "insights.py": "aaaf0bdf53abe70de663826623e2c8e87ef178fc2868401d8b2649f36db2af56",
+    "crops.py": "8ce1ff44f45b644e4cbb8f59910a80bee2c733c3a25fd1e03bf736c7d805a3a0",
+    "draw.py": "08e6a0d8a0d061845db86bd89609ed6ac834ceaed383296845b2e0acaffefb7c",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa",
+    "export.py": "7d88fafc3b8db6588f638385122fd532dad9941d6f8df7663768dc4d75133c7d"
   },
   "nn_viz": {
     "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
