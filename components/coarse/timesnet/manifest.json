@@ -1,0 +1,602 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "timesnet",
+  "name": "TimesNet",
+  "run": "timesnet_20261218_173028",
+  "paper": {
+    "title": "TimesNet: Temporal 2D-Variation Modeling for General Time Series Analysis",
+    "url": "https://arxiv.org/pdf/2210.02186",
+    "ref": "Fig. 3 · p. 5 · 式 (4–6) 见 pp. 4–5",
+    "page": 5,
+    "project": "https://github.com/thuml/TimesNet",
+    "map": "figures/paper.svg",
+    "source": "TimesNet.py",
+    "digest": "f64c4bed1fd7347090044a0163bd4209c9f9ec1c1b19ceff47842df36b64bba7"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "45946f9dd2c1f1083735be79270d1a5240493f5672b0a92e7fb088b10e06b090",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 14,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/timesnet/preprocessing",
+      "model": "timesnet",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        36
+      ],
+      "code": "code/preprocessing.py",
+      "round": null,
+      "role": "历史窗口标准化",
+      "note": "只用历史 96 步估计统计量，在后处理恢复全部 120 步。逐槽位验收检查逆变换。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "norm"
+            ],
+            "source": "TimesNet.py:103–109",
+            "steps": [
+              "输入 x_enc [2,96,7]",
+              "沿时间求均值并 detach",
+              "减均值 → 计算总体方差",
+              "除以 √(方差 + 1e−5)",
+              "输出 [2,96,7]，缓存两组统计量"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "pre"
+            ],
+            "source": "preprocessing.py:12–19",
+            "steps": [
+              "输入 x_enc [2,96,7]",
+              "进入预测分支，按时间求均值",
+              "中心化 → 除以带 ε 的标准差",
+              "means、stdev 各 [2,1,7]",
+              "输出 标准化值和两组统计量"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 2.384185791015625e-07,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "norm_check",
+            "allclose": true,
+            "max_abs": 2.384185791015625e-07,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": "归一化可逆性",
+      "interface": [
+        "预测、短预测和异常检测：x_enc [B,L,N]；插补：x_enc [B,L,N]、mask [B,L,N]；分类：x_enc [B,L,N]。mask 仅插补分支必需。",
+        "三元组 (normalized_x, means, stdev)。normalized_x 为 [B,L,N]；means 和 stdev 为 [B,1,N]。分类分支透传 x_enc，并返回 None 统计量。"
+      ]
+    },
+    {
+      "id": "coarse/timesnet/embedding_tokenization",
+      "model": "timesnet",
+      "name": "EmbeddingTokenization",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        121,
+        144
+      ],
+      "code": "code/embedding_tokenization.py",
+      "round": null,
+      "role": "三路嵌入与时间扩展",
+      "note": "此槽位同时负责表示学习和时间外推，后者先把历史窗口扩展到 120 步，再进入周期建模。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "emb"
+          ],
+          "native": {
+            "nodes": [
+              "emb",
+              "expand"
+            ],
+            "source": "TimesNet.py:112–114 · Embed.py:109–126",
+            "steps": [
+              "输入 [2,96,7] 与 [2,96,4]",
+              "数值卷积 + 时间投影 + 位置编码",
+              "Dropout → [2,96,64]",
+              "换轴后 predict_linear 96 → 120",
+              "换回时间轴 → [2,120,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "emb"
+            ],
+            "source": "embedding_tokenization.py:109–144",
+            "steps": [
+              "输入 标准化序列与时间标记",
+              "环形填充卷积与时间特征线性投影",
+              "相加并叠加位置编码 → Dropout",
+              "换轴 → Linear 96 → 120 → 换回",
+              "输出 [2,120,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              120,
+              64
+            ],
+            "got_shape": [
+              2,
+              120,
+              64
+            ],
+            "checkpoint": "emb+pred_lin",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 5,
+          "total": 5
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x [B,L,N]；可选 x_mark [B,L,M]。预测分支要求 L=seq_len。x_mark=None 时只使用值嵌入和位置嵌入。",
+        "[B,L,d_model]；预测或短预测分支输出 [B,seq_len+pred_len,d_model]。"
+      ]
+    },
+    {
+      "id": "coarse/timesnet/encoder",
+      "model": "timesnet",
+      "name": "Encoder",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        102,
+        118
+      ],
+      "code": "code/encoder.py",
+      "round": null,
+      "role": "多周期二维卷积",
+      "note": "每层按输入重新选择 3 个频率。两个 TimesBlock 分别计算残差，复用同一个 LayerNorm。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "周期编码层",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "fft",
+            "weight",
+            "reshape",
+            "inc",
+            "flat",
+            "sum",
+            "res"
+          ],
+          "native": {
+            "nodes": [
+              "block",
+              "ln1",
+              "block2",
+              "ln"
+            ],
+            "source": "TimesNet.py:9–68,116–117 · Conv_Blocks.py:5–30",
+            "steps": [
+              "层输入 [2,120,64]",
+              "沿时间 rFFT，直流幅值置零",
+              "批次与通道平均后选 3 个频率",
+              "周期 = floor(120 / 频率索引)",
+              "各支补零并折成周期二维网格",
+              "双 Inception 卷积，中间 GELU",
+              "展平并截取 120 步，按幅值加权",
+              "加输入 → LayerNorm [2,120,64]"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "first",
+              "second"
+            ],
+            "source": "encoder.py:27–41,62–99,109–118",
+            "steps": [
+              "层输入 [2,120,64]",
+              "rFFT → 选 3 个频率索引 i",
+              "周期取 max(120 // i, 1)",
+              "三支分别补齐整周期并折叠",
+              "六种卷积核取均值，GELU 后再卷积",
+              "还原时间轴并裁至 120 步",
+              "逐样本 softmax 加权，加输入残差",
+              "层输出 LayerNorm [2,120,64]"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              120,
+              64
+            ],
+            "got_shape": [
+              2,
+              120,
+              64
+            ],
+            "checkpoint": "timesblocks",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 50,
+          "total": 50
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "tokens [B,T,d_model]；预测分支 T=seq_len+pred_len，其他分支通常 T=L。",
+        "encoded [B,T,d_model]，时间长度保持不变。"
+      ]
+    },
+    {
+      "id": "coarse/timesnet/decoder",
+      "model": "timesnet",
+      "name": "Decoder",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "noop",
+      "evidence": "L1 通过",
+      "lines": [
+        4,
+        8
+      ],
+      "code": "code/decoder.py",
+      "round": null,
+      "role": "全窗口透传",
+      "note": "编码器已经接收 120 步的表示，透传阶段不生成新时间步。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "ln",
+              "head"
+            ],
+            "source": "TimesNet.py:116–119",
+            "steps": [
+              "输入 最后一次 LayerNorm 输出",
+              "无独立解码层，直接交给投影",
+              "交接 [2,120,64]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec"
+            ],
+            "source": "decoder.py:7–8",
+            "steps": [
+              "输入 [2,120,64]",
+              "return x · 保留全部时间步",
+              "输出 [2,120,64]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              120,
+              64
+            ],
+            "got_shape": [
+              2,
+              120,
+              64
+            ],
+            "checkpoint": "noop",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "encoded [B,T,d_model]",
+        "与输入同形状、同设备、同 dtype 的 encoded [B,T,d_model]。"
+      ]
+    },
+    {
+      "id": "coarse/timesnet/postprocessing",
+      "model": "timesnet",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        6,
+        62
+      ],
+      "code": "code/postprocessing.py",
+      "round": null,
+      "role": "输出投影、恢复与裁剪",
+      "note": "先还原全部 120 步，再截取末 24 步。原模型在 forward 中完成最后一次裁剪。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "y"
+          ],
+          "native": {
+            "nodes": [
+              "head",
+              "inv",
+              "out"
+            ],
+            "source": "TimesNet.py:119–128,201–204",
+            "steps": [
+              "输入 [2,120,64] 和统计量",
+              "逐时点投影 64 → 7",
+              "将统计量复制到 120 步",
+              "乘标准差、加均值 → [2,120,7]",
+              "forward 取末 24 步 → [2,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "head",
+              "post",
+              "out"
+            ],
+            "source": "postprocessing.py:28–45",
+            "steps": [
+              "输入 encoded [2,120,64]",
+              "projection → [2,120,7]",
+              "校验通道数，按输出长度扩展统计量",
+              "乘标准差、加均值",
+              "槽位内裁剪 → [2,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "proj+denorm",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 2,
+          "total": 2
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "encoded [B,T,d_model]；预测、插补和异常检测还需要 means [B,1,N] 与 stdev [B,1,N]；分类还需要 x_mark_enc [B,L,1] 且 L=seq_len。",
+        "预测或短预测：[B,pred_len,c_out]；插补：[B,L,c_out]；异常检测：[B,L,c_out]；分类：[B,num_class]。"
+      ]
+    }
+  ],
+  "files": {
+    "code/decoder.py": "cb490caf9d3f0c549121b3fe4ad3bfed96caa232eea0af7aa84496bed8709def",
+    "code/embedding_tokenization.py": "ea439daa4705cb5ce8063f30a5e52af253849fb7d74e24dc945a83750a515511",
+    "code/encoder.py": "f2009dc8bd42fba994411226c9ace5e7c752cb877329375d9553ddde9bc54225",
+    "code/postprocessing.py": "f00f4ea4bb669667d49c53bbd20927939a88695f772d2eb2db5a998ccfbe68f3",
+    "code/preprocessing.py": "6d24b3ebfc028e35e5946dace953daeb429d1727953694929d1bffb45b9493dd",
+    "code/timesnet_assembled.py": "f8ea10d952caa42f9c77ca3eeac89767b080c54038a7dadbb688fc14f39791dd",
+    "figures/decoder-A-assembled.svg": "a8aae6f0735abb0f8848620764d22d928cf7a872f49e493f3299aba8f748b6cc",
+    "figures/decoder-A-native.svg": "eff71692df1366add22cc1ea5efdfbf61f04ee128b77532434b043e1d4adcefb",
+    "figures/embedding_tokenization-A-assembled.svg": "5aa09e44bf518846db9968eb6673209cff7433209ef9a1ced75e17e65f442a7f",
+    "figures/embedding_tokenization-A-native.svg": "d3ed52200c0c1aae7f32468fdf1550aa8da91dd856cd3f8002f622b95acef257",
+    "figures/encoder-A-assembled.svg": "fe0e7a886f1ddd29f2045f676518f100e3432d30b6cd17b26bd98d68af46fba6",
+    "figures/encoder-A-native.svg": "ae3799ee22e55b10d02613604937502bc38b73173d7a8ac64b65577496f95971",
+    "figures/forecast-assembled.svg": "1b8091d8d0e536de2199d42978e297994603a03f735a62e5c82ba343637d1453",
+    "figures/forecast-native.svg": "e93d87287e5d9231b645ad0784d13d4c10d412883e702b7d4e5229dbbb89f44b",
+    "figures/forecast-trace.svg": "d867a7323eabf5ac69b8b9886dc0dcb78fce64aebb58036fc2ae7971672c7785",
+    "figures/paper.svg": "d5e7792d4d6b7c3e622140c4dd2f47c4170ad0614f3894cf5d39a001cd46dd14",
+    "figures/postprocessing-A-assembled.svg": "1536a98698252879634b0d42ab9c5145b3ce18cdacd1bcbfb6ab6ec8d8e9d2b0",
+    "figures/postprocessing-A-native.svg": "7f828aa8c40a869f854ddd7106e754711af9552b2680b07f43ba3ff7c680d195",
+    "figures/preprocessing-A-assembled.svg": "27bdecb935e1f0bc25a86fefe5ba6b6f7116c93e021db276cf782691a97fa516",
+    "figures/preprocessing-A-native.svg": "d85df98821f5ecf49a30ed7d5fffb0d2a32bfe532c6b6e822da7a65fae627738"
+  },
+  "generator": {
+    "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": [
+    "timesnet_assembled.py",
+    47
+  ],
+  "l2_spans": [
+    [
+      391,
+      392
+    ],
+    [
+      398,
+      400
+    ]
+  ],
+  "l2": {
+    "expected_shape": [
+      2,
+      24,
+      7
+    ],
+    "got_shape": [
+      2,
+      24,
+      7
+    ],
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": true,
+    "max_abs": 0.0,
+    "shape_ok": true
+  }
+}

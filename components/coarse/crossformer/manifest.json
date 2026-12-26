@@ -1,0 +1,664 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "crossformer",
+  "name": "Crossformer",
+  "run": "crossformer_20261218_173431",
+  "paper": {
+    "title": "Crossformer: Transformer Utilizing Cross-Dimension Dependency for Multivariate Time Series Forecasting",
+    "url": "https://openreview.net/pdf?id=vSVLM2j9eie",
+    "ref": "作者项目 · Fig. 1–3",
+    "page": null,
+    "project": "https://github.com/Thinklab-SJTU/Crossformer",
+    "map": "figures/paper.svg",
+    "source": "Crossformer.py",
+    "digest": "f5892f70eb3fc320f69fa0a9b2019b68537cc5a5e5aa2ec544c15127b19e36f0"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "eb1f067ff35f94191f8f7a7da0c222aed7ec7a26ed8df75bbbc7d2969d850509",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 13,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/crossformer/preprocessing",
+      "model": "crossformer",
+      "name": "PreprocessingSlot",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        9,
+        22
+      ],
+      "code": "code/crossformer_slots.py",
+      "round": null,
+      "role": "换轴与右端补齐",
+      "note": "原模型在调用 PatchEmbedding 前换轴，在内部补齐。验证器却用换轴前的输入核对，需复查比较边界。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "输入布局",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "axis",
+              "pad"
+            ],
+            "source": "Crossformer.py:84",
+            "steps": [
+              "历史 [B,96,7]",
+              "permute(0,2,1) 后调用嵌入",
+              "PatchEmbedding 内复制右端值",
+              "96 可整除 12，实际补 0 步",
+              "切片前 [B,7,96]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "axis",
+              "pad"
+            ],
+            "source": "crossformer_slots.py:14–22",
+            "steps": [
+              "历史 [B,96,7]",
+              "预处理内做 permute(0,2,1)",
+              "右侧补至 12 的倍数",
+              "实际未增加时间步",
+              "预处理返回 [B,7,96]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "shape_ok": false,
+        "verdict": "FAIL",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              7,
+              96
+            ],
+            "checkpoint": "pad_shape",
+            "allclose": false,
+            "max_abs": null,
+            "shape_ok": false
+          }
+        ]
+      },
+      "caveat": "比较边界待核",
+      "interface": [
+        "x_enc: [B, seq_len, D]",
+        "补齐后的时序张量: [B, D, pad_in_len]，pad_in_len=ceil(seq_len/12)*12；右端使用ReplicationPad1d复制补齐"
+      ]
+    },
+    {
+      "id": "coarse/crossformer/embedding_tokenization",
+      "model": "crossformer",
+      "name": "EmbeddingTokenizationSlot",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        25,
+        60
+      ],
+      "code": "code/crossformer_slots.py",
+      "round": null,
+      "role": "分段嵌入与双位置编码",
+      "note": "切片后先加固定位置，再叠加按变量学习的位置。拆解版接收已补齐序列。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "分段输入",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "dsw"
+          ],
+          "native": {
+            "nodes": [
+              "patch",
+              "e0"
+            ],
+            "source": "Crossformer.py:84–87",
+            "steps": [
+              "已换轴的序列 [B,7,96]",
+              "按 12 步切成 8 个无重叠片段",
+              "合并批量和变量 [B×7,8,12]",
+              "每段投影至 64 维",
+              "加正弦余弦位置，Dropout 为 0",
+              "还原批量与变量轴",
+              "叠加可学习的位置向量",
+              "LayerNorm 得到 E0 [B,7,8,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "patch",
+              "e0"
+            ],
+            "source": "crossformer_slots.py:50–60",
+            "steps": [
+              "已换轴的序列 [B,7,96]",
+              "按 12 步切成 8 个无重叠片段",
+              "合并批量和变量 [B×7,8,12]",
+              "每段投影至 64 维",
+              "加缓存的正弦余弦位置",
+              "还原批量与变量轴",
+              "叠加可学习的位置向量",
+              "LayerNorm 得到 E0 [B,7,8,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "got_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "checkpoint": "patch+pos+prenorm",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 4,
+          "total": 5
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "补齐时序: [B, D, pad_in_len]",
+        "编码器输入: [B, D, S_in, d_model]，S_in=pad_in_len/12"
+      ]
+    },
+    {
+      "id": "coarse/crossformer/encoder",
+      "model": "crossformer",
+      "name": "EncoderSlot",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        170,
+        201
+      ],
+      "code": "code/crossformer_slots.py",
+      "round": null,
+      "role": "跨时间与变量的多尺度编码",
+      "note": "原版按批次、片段排列，拆解版第 122 行先交换片段与批量变量合并轴。维度相同仍需核对元素顺序。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "两级编码",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "tsa",
+            "s"
+          ],
+          "native": {
+            "nodes": [
+              "e0",
+              "e1",
+              "merge",
+              "e2"
+            ],
+            "source": "layers/Crossformer_EncDec.py:49–73",
+            "steps": [
+              "E0 [B,7,8,64] 先存入列表",
+              "每个变量沿片段轴做自注意力",
+              "残差归一化与 MLP",
+              "重排 (B·D,S,H) → (B·S,D,H)",
+              "路由向量聚合再分发变量信息",
+              "残差归一化与 MLP，存下 E1",
+              "第二层先合并相邻段再做双阶段注意力",
+              "保存 E2，三项长度为 8、8、4",
+              "返回 [E0, E1, E2] 和 None"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "e0",
+              "e1",
+              "merge",
+              "e2"
+            ],
+            "source": "crossformer_slots.py:109–132,142–152,196–201",
+            "steps": [
+              "E0 [B,7,8,64] 先存入列表",
+              "每个变量沿片段轴做自注意力",
+              "残差归一化与 MLP",
+              "transpose(0,1) → [S,B·D,H]",
+              "再 reshape 为 [B·S,D,H]",
+              "路由向量聚合再分发变量信息",
+              "残差归一化与 MLP，存下 E1",
+              "第二层先合并相邻段再做双阶段注意力",
+              "保存 E2，三项长度为 8、8、4",
+              "返回列表 [E0, E1, E2]"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": 5.069973945617676,
+        "shape_ok": true,
+        "verdict": "FAIL",
+        "note": "len(enc_out)=3 vs native 3",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "got_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "checkpoint": "scale_0",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "got_shape": [
+              2,
+              7,
+              8,
+              64
+            ],
+            "checkpoint": "scale_1",
+            "allclose": false,
+            "max_abs": 5.069973945617676,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              7,
+              4,
+              64
+            ],
+            "got_shape": [
+              2,
+              7,
+              4,
+              64
+            ],
+            "checkpoint": "scale_2",
+            "allclose": false,
+            "max_abs": 4.506444931030273,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 82,
+          "total": 86
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "编码器token: [B, D, S_in, d_model]",
+        "多尺度列表 enc_out: [enc_out_0, ..., enc_out_{e_layers}]；enc_out_0为编码器输入，后续元素为各尺度块输出"
+      ]
+    },
+    {
+      "id": "coarse/crossformer/decoder",
+      "model": "crossformer",
+      "name": "DecoderSlot",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        237,
+        272
+      ],
+      "code": "code/crossformer_slots.py",
+      "round": null,
+      "role": "多尺度解码与逐层预测",
+      "note": "三个解码层对应编码列表的三项。原版从模型外层传入查询，拆解槽内扩展可学习位置向量。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码器",
+          "layers": 3,
+          "task": "forecast",
+          "regions": [
+            "d1",
+            "d2",
+            "d3",
+            "sum"
+          ],
+          "native": {
+            "nodes": [
+              "query",
+              "d0",
+              "d1",
+              "d2",
+              "sum",
+              "layout"
+            ],
+            "source": "layers/Crossformer_EncDec.py:90–106,115–131",
+            "steps": [
+              "位置查询 [B,7,2,64] 与编码列表",
+              "双阶段自注意力产生查询",
+              "各层分别取 E0、E1、E2 作 K/V",
+              "交叉注意力，残差归一化",
+              "MLP 与第二次残差归一化",
+              "逐层将 64 维投影到 12 步",
+              "逐层相加 [B,14,12]",
+              "重排得到预测 [B,24,7]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "query",
+              "d0",
+              "d1",
+              "d2",
+              "sum",
+              "layout"
+            ],
+            "source": "crossformer_slots.py:220–234,258–272",
+            "steps": [
+              "编码列表 [E0, E1, E2]",
+              "检查列表长度，扩展解码位置",
+              "双阶段自注意力产生查询",
+              "各层分别取 E0、E1、E2 作 K/V",
+              "交叉注意力，残差归一化",
+              "MLP 与第二次残差归一化",
+              "逐层将 64 维投影到 12 步",
+              "拼接两段，逐层相加 [B,7,24]",
+              "换轴得到预测 [B,24,7]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": 2.4485507011413574,
+        "shape_ok": true,
+        "verdict": "FAIL",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "dec_out",
+            "allclose": false,
+            "max_abs": 2.4485507011413574,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 178,
+          "total": 178
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "encoder_outputs: List[Tensor]，每项形状为[B,D,S_i,d_model]；第一项为编码器输入，后续项为尺度块输出",
+        "未裁剪预测: [B, S_out*12, D]，S_out=ceil(pred_len/12)"
+      ]
+    },
+    {
+      "id": "coarse/crossformer/postprocessing",
+      "model": "crossformer",
+      "name": "PostprocessingSlot",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        287,
+        327
+      ],
+      "code": "code/crossformer_slots.py",
+      "round": null,
+      "role": "预测长度裁剪",
+      "note": "24 步恰好是两个完整片段，裁剪前后同形。预测分支不调用其他任务的 FlattenHead。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输出",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "out"
+            ],
+            "source": "Crossformer.py:132–135",
+            "steps": [
+              "解码结果 [B,24,7]",
+              "forecast 返回完整片段",
+              "forward 截取末 24 步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "out"
+            ],
+            "source": "crossformer_slots.py:303–304,319–323",
+            "steps": [
+              "解码结果 [B,24,7]",
+              "forward 选择 forecast 分支",
+              "截取末 pred_len 步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "slice_pred",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 0,
+          "total": 0
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "预测任务接收decoder输出[B,pad_out_len,D]；插补和异常检测接收enc_out[-1]即[B,D,out_seg_num,d_model]；分类接收enc_out[-1]即[B,D,out_seg_num,d_model]",
+        "长短期预测[B,pred_len,D]；插补[B,seq_len,D]；异常检测[B,seq_len,D]；分类[B,num_class]"
+      ]
+    }
+  ],
+  "files": {
+    "code/crossformer_slots.py": "721fd5fdefac193e544dc2752dc6e4c506eb7c5b0dd4c1019ecb1e93b948d63f",
+    "figures/decoder-A-assembled.svg": "5eab9db901e12c417687413dbc269277d96e6bec2cfc40fab86cb53705857d04",
+    "figures/decoder-A-native.svg": "3da429fbf411378d3cc9c0d032a1d9c3fa7c156959df4e4856ca3b821c3dc097",
+    "figures/embedding_tokenization-A-assembled.svg": "49e4c0d3f2f0420fa7aa9b8e0ccbb3acebcbc3758c796d72a8d843dbf92f675f",
+    "figures/embedding_tokenization-A-native.svg": "fae4649a546aba7bb7264b0ce83a6859a2aef67f5292efc1f987184d806361a1",
+    "figures/encoder-A-assembled.svg": "39eda33e19595e3bc1013141d0ec9f8b3ab0cfcfb787931ced91559015dd5c1a",
+    "figures/encoder-A-native.svg": "aefafe05df74708fe0c43da92e6f2e6194d12a9e2e048fb8c8c62f680b85d60a",
+    "figures/forecast-assembled.svg": "ba695d11171deb326a60fd1dac461d5c15c187412ce860b2f509f54955f87b4d",
+    "figures/forecast-native.svg": "8134a26dde8fde42ea243020c2aa2345699d760c39e03acbfd756c8dc9a3dcc9",
+    "figures/forecast-trace.svg": "e602450cd9e0044ed1498c70442d7dc91ee1c2840b72aa97f5c190a520e58b68",
+    "figures/paper.svg": "2a088d94eeff0bf17f2fa92e831467c2dd3fab4dec17f70fa2cc9514682bd771",
+    "figures/postprocessing-A-assembled.svg": "bfc51feb84f22dab9503c3b473f15f6e7ae5c6861d3433cf3a942a8daa47702b",
+    "figures/postprocessing-A-native.svg": "48a0ab56a713100313d252e77c0951f0fd98d4f7c8149ed6a0c5314229d035dc",
+    "figures/preprocessing-A-assembled.svg": "52b7a7bd27987762156b37cfb042db27070d664405e922fed5ad8626999a3a44",
+    "figures/preprocessing-A-native.svg": "323246f73f9ee8ae7f546dbec3e463532066378fd64c5747c9f87e186b6fca3a"
+  },
+  "generator": {
+    "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": null,
+  "l2_spans": [
+    [
+      752,
+      753
+    ],
+    [
+      764,
+      769
+    ]
+  ],
+  "l2": {
+    "expected_shape": [
+      2,
+      24,
+      7
+    ],
+    "got_shape": [
+      2,
+      24,
+      7
+    ],
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": false,
+    "max_abs": 2.2735588550567627,
+    "shape_ok": true
+  }
+}

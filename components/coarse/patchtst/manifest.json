@@ -1,0 +1,560 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "patchtst",
+  "name": "PatchTST",
+  "run": "patchtst_20261218_172715",
+  "paper": {
+    "title": "A Time Series is Worth 64 Words: Long-term Forecasting with Transformers",
+    "url": "https://arxiv.org/pdf/2211.14730",
+    "ref": "Fig. 1(a–b) · p. 4 · 反归一化见 p. 5",
+    "page": 4,
+    "project": "https://github.com/yuqinie98/PatchTST",
+    "map": "figures/paper.svg",
+    "source": "patchtst.py",
+    "digest": "6b125ced1678af61e7ce002e10b1a83ea4ae9e89dcd68b840955d49eb3d57b00"
+  },
+  "config": {
+    "seq_len": 96,
+    "pred_len": 24,
+    "d_model": 64,
+    "enc_in": 7,
+    "c_out": 7,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_ff": 64,
+    "dropout": 0.1,
+    "patch_len": 16,
+    "stride": 8,
+    "padding_patch": "end",
+    "revin": true,
+    "affine": true,
+    "subtract_last": false,
+    "individual": false,
+    "head_dropout": 0.0,
+    "fc_dropout": 0.1,
+    "activation": "gelu"
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "287e4b4658a98337ca5adfea35d48a73002a6ff7fe5830060a198e079931b998",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 10,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/patchtst/preprocessing",
+      "model": "patchtst",
+      "name": "PreprocessingSlot",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        36,
+        93
+      ],
+      "code": "code/patchtst_slots.py",
+      "round": null,
+      "role": "投影与可逆归一化",
+      "note": "原模型在 RevIN 实例内缓存状态。拆解版将统计量和仿射参数装入 RevINState，未保存 subtract_last。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "n"
+          ],
+          "native": {
+            "nodes": [
+              "proj",
+              "norm"
+            ],
+            "source": "patchtst.py:45–74,281–284,337–341",
+            "steps": [
+              "输入 x [2,96,64]",
+              "逐时点 Linear 64 → 7",
+              "按时间缓存均值与标准差",
+              "减均值，除以 √(方差 + 1e−5)",
+              "逐变量仿射缩放与平移",
+              "输出 [2,96,7]，状态留在 RevIN"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "pre",
+              "state"
+            ],
+            "source": "patchtst_slots.py:19–33,59–93",
+            "steps": [
+              "输入 x [2,96,64]",
+              "input_proj 64 → 7",
+              "按时间缓存均值、标准差",
+              "中心化 → 除标准差 → 仿射",
+              "记录仿射参数，未记录模式开关",
+              "输出 value [2,96,7] 与 state"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "revin_norm",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 4,
+          "total": 4
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "External x: Tensor (B, L, d_model). The component first applies input_proj, producing projected: (B, L, enc_in).",
+        "SlotEnvelope(value=x_norm: Tensor (B, L, enc_in), state=RevINState). When revin=True, state contains detached mean (B, 1, enc_in), std (B, 1, enc_in), and references to the affine parameters. When subtract_last=True, last (B, 1, enc_in) is stored instead of mean."
+      ]
+    },
+    {
+      "id": "coarse/patchtst/embedding_tokenization",
+      "model": "patchtst",
+      "name": "EmbeddingTokenizationSlot",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        108,
+        155
+      ],
+      "code": "code/patchtst_slots.py",
+      "round": null,
+      "role": "分片与位置编码",
+      "note": "末端复制 8 步得到 12 个窗口。变量并入批次，后续注意力只在单变量的片段间计算。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "p",
+            "e"
+          ],
+          "native": {
+            "nodes": [
+              "patch",
+              "pos"
+            ],
+            "source": "patchtst.py:110–125,135–137,344–354",
+            "steps": [
+              "输入 归一化序列 [2,96,7]",
+              "换轴 → [2,7,96]，末尾补 8 步",
+              "unfold · 片长 16，步长 8",
+              "12 片分别投影 16 → 64",
+              "合并批次和通道，加可学位置编码",
+              "输出 [14,12,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "emb"
+            ],
+            "source": "patchtst_slots.py:134–155,178–197,205–211",
+            "steps": [
+              "输入 value [2,96,7] 与 state",
+              "转为 [2,7,96]，复制末值 8 次",
+              "unfold(16,8) → [2,7,12,16]",
+              "Linear 16 → 64，检查位置表容量",
+              "合并批次与通道，加位置编码",
+              "输出 [14,12,64]，保留 state"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              14,
+              12,
+              64
+            ],
+            "got_shape": [
+              14,
+              12,
+              64
+            ],
+            "checkpoint": "patch+pos",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 3,
+          "total": 3
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "SlotEnvelope(value: Tensor (B, L, enc_in), state: RevINState).",
+        "SlotEnvelope(value=tokens: Tensor (B*enc_in, patch_num, d_model), state: unchanged RevINState). patch_num is computed after optional replicate padding."
+      ]
+    },
+    {
+      "id": "coarse/patchtst/encoder",
+      "model": "patchtst",
+      "name": "EncoderSlot",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        214,
+        252
+      ],
+      "code": "code/patchtst_slots.py",
+      "round": null,
+      "role": "通道独立编码",
+      "note": "按配置展开两层。残差在归一化之前相加，层间保留片段顺序。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "片段编码层",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "a"
+          ],
+          "native": {
+            "nodes": [
+              "enc"
+            ],
+            "source": "patchtst.py:206–229,299–308,357–358",
+            "steps": [
+              "层输入 [14,12,64]",
+              "4 头自注意力，Q/K/V 均取输入",
+              "Dropout → 加残差 → LayerNorm",
+              "Linear 64 → GELU → Dropout",
+              "Linear 64 → Dropout",
+              "再加残差 → LayerNorm",
+              "层输出 [14,12,64]"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "enc"
+            ],
+            "source": "patchtst_slots.py:241–252,265–299",
+            "steps": [
+              "层输入 envelope.value [14,12,64]",
+              "沿 12 个片段做 4 头自注意力",
+              "norm1(x + Dropout(注意力输出))",
+              "Linear → GELU → Dropout",
+              "Linear → Dropout",
+              "norm2(x + ff(x))",
+              "层输出 [14,12,64]，保留状态"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              14,
+              12,
+              64
+            ],
+            "got_shape": [
+              14,
+              12,
+              64
+            ],
+            "checkpoint": "encoder_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 24,
+          "total": 24
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "SlotEnvelope(value=tokens: Tensor (B*enc_in, patch_num, d_model), state: RevINState), plus optional attn_mask.",
+        "SlotEnvelope(value=encoded_tokens: Tensor (B*enc_in, patch_num, d_model), state: unchanged RevINState)."
+      ]
+    },
+    {
+      "id": "coarse/patchtst/decoder",
+      "model": "patchtst",
+      "name": "DecoderSlot",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "noop",
+      "evidence": "L1 通过",
+      "lines": [
+        302,
+        311
+      ],
+      "code": "code/patchtst_slots.py",
+      "round": null,
+      "role": "片段与状态透传",
+      "note": "原模型直接还原通道。拆解版连同归一化状态一起传递，逐槽位验收仅检查 value。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "enc",
+              "unfold"
+            ],
+            "source": "patchtst.py:357–361",
+            "steps": [
+              "输入 最后一层输出 [14,12,64]",
+              "没有独立解码层",
+              "原值直接交给后续 reshape",
+              "交接 [14,12,64]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec"
+            ],
+            "source": "patchtst_slots.py:302–311",
+            "steps": [
+              "输入 env3 · value [14,12,64]",
+              "直接返回原 SlotEnvelope",
+              "输出 env4 · value 和 state 不变"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              14,
+              12,
+              64
+            ],
+            "got_shape": [
+              14,
+              12,
+              64
+            ],
+            "checkpoint": "noop",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "SlotEnvelope(value=encoded_tokens: Tensor (B*enc_in, patch_num, d_model), state: RevINState).",
+        "The exact input SlotEnvelope is returned unchanged: value remains (B*enc_in, patch_num, d_model), and state is preserved by identity."
+      ]
+    },
+    {
+      "id": "coarse/patchtst/postprocessing",
+      "model": "patchtst",
+      "name": "PostprocessingSlot",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        314,
+        386
+      ],
+      "code": "code/patchtst_slots.py",
+      "round": null,
+      "role": "预测头与逆归一化",
+      "note": "回装在读取 state.subtract_last 时中断。预测头又在权重迁移后动态创建，修补字段后的数值一致性尚未验证。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "h",
+            "r"
+          ],
+          "native": {
+            "nodes": [
+              "unfold",
+              "head",
+              "inv",
+              "out"
+            ],
+            "source": "patchtst.py:76–84,187–191,361–384",
+            "steps": [
+              "输入 [14,12,64] 和 RevIN 状态",
+              "还原 [2,7,12,64]，按需建头",
+              "每个变量展平 12 × 64 → 768",
+              "共享 Linear 768 → 24，Dropout",
+              "换轴 → [2,24,7]",
+              "逆仿射 → 乘标准差 → 加均值",
+              "输出 [2,24,7] 和 None"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "head",
+              "inv",
+              "error"
+            ],
+            "source": "patchtst_slots.py:338–386,428–430",
+            "steps": [
+              "输入 env4 · [14,12,64] 与状态",
+              "按片数建头，还原 [2,7,12,64]",
+              "展平 → Linear 768 → 24",
+              "Dropout → 换轴 [2,24,7]",
+              "逆仿射 → 乘 state.std",
+              "访问 state.subtract_last 失败",
+              "无预测输出 · AttributeError"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "AttributeError: 'RevINState' object has no attribute 'subtract_last'",
+        "shape_ok": false,
+        "failure_category": "逻辑实现偏差",
+        "verdict": "FAIL",
+        "note": "RevINState 漏定义 subtract_last 字段",
+        "weights": {
+          "mapped": 0,
+          "total": 0
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "SlotEnvelope(value=encoded_tokens: Tensor (B*enc_in, patch_num, d_model), state: RevINState).",
+        "prediction: Tensor (B, pred_len, enc_in), restored to the original time-series scale when revin=True."
+      ]
+    }
+  ],
+  "files": {
+    "code/patchtst_slots.py": "16e6d335567b3f24eb04551df330b1c9e043c8cb7e93e387c868f0ce2162ee22",
+    "figures/decoder-A-assembled.svg": "5cbc4d8ec611409e22dcc55488c6032a28bcbc41c6e0bb9e626a72c53bb50e81",
+    "figures/decoder-A-native.svg": "efe300e4a60132e4830dda97ba9c8ef0a77ae43eef5b711da7d58a16889fbc8d",
+    "figures/embedding_tokenization-A-assembled.svg": "5a7923254a893a69d347d83eda8c624790cdd9788953b9bb6f91033261757d17",
+    "figures/embedding_tokenization-A-native.svg": "89064adbfe0f79738a04b616a02ff22bb6e75cdccc98b3f3840d9b1c37498df8",
+    "figures/encoder-A-assembled.svg": "17e544f915ec5ac759262410337ec7977d5768fde7bba5665c346d633181cf81",
+    "figures/encoder-A-native.svg": "4bf629ce23de53c6b4780346932851bc7d25174ee9281f5e23fb37f2b37577ee",
+    "figures/forecast-assembled.svg": "c76474e6444cbe2fdce9f429ff95f2fb16dedb16b46cdfb0dc23478dcaa24b81",
+    "figures/forecast-native.svg": "37e776eea3f48de27e5a535fc75e0e8f4dd1f220d1f93a058a0d4fccca3eb7ad",
+    "figures/forecast-trace.svg": "ac3d139a8fd16768e8bb96ca1c56b713381039fd19afca0717a17e3149bab8ff",
+    "figures/paper.svg": "40d7ebd66c45036a24819cdbfdac359e74ffcf41f9b65393794c8b566c51aa02",
+    "figures/postprocessing-A-assembled.svg": "95827f3d85041a39ee5315bbd73f9530bbc035c4e199f6409399fa3e9a3e24e0",
+    "figures/postprocessing-A-native.svg": "026d7b49718ef735cf37ff937efba577ca3e22dbdd67a8fcd6e04e3996e9e39e",
+    "figures/preprocessing-A-assembled.svg": "b170abfc3471a157cfea5850d98997f276cceee937b30aac77be40ed7ca2f145",
+    "figures/preprocessing-A-native.svg": "e77fba17c603ed70c7462b1529b2bf0f2560803fc160339334d53fa38d7331fa"
+  },
+  "generator": {
+    "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": [
+    "patchtst_slots.py",
+    486
+  ],
+  "l2_spans": [
+    [
+      242,
+      249
+    ]
+  ],
+  "l2": {
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": false,
+    "max_abs": null,
+    "error": "AttributeError: 'RevINState' object has no attribute 'subtract_last'",
+    "shape_ok": false,
+    "failure_category": "逻辑实现偏差"
+  }
+}

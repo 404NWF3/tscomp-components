@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="482" height="424" viewBox="0 0 482 424" role="img">
+<title>DLinearBackbone — Forward Computation Graph</title><desc>Static trace of DLinearBackbone.forward()</desc>
+<defs><style>.paper-text {font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;font-variant-numeric:lining-nums} .nn-node {cursor:pointer}</style><marker id="parr-black" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8 L10 5 L0 9.2 L2.2 5 Z" fill="#18181b"/></marker><marker id="parr-crimson" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8 L10 5 L0 9.2 L2.2 5 Z" fill="#be123c"/></marker><marker id="parr-gray" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8 L10 5 L0 9.2 L2.2 5 Z" fill="#64748b"/></marker><marker id="parr-blue" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0.8 L10 5 L0 9.2 L2.2 5 Z" fill="#2563eb"/></marker></defs>
+<rect width="482" height="424" fill="white"/>
+<text class="paper-text" x="241" y="30.12" text-anchor="middle" font-size="18" font-weight="700" fill="#18181b">dlinear  ·  DLinearBackbone.forward()</text>
+<g transform="translate(36 390)">
+<g class="nn-edge" data-src="mod_decomposition_5" data-dst="mod_Linear_Trend_7"><title>trend</title><path d="M89 -146 L89 -154 Q89 -162 97 -162 L311 -162 Q321 -162 321 -172 L321 -187" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="mod_Linear_Trend_7" data-dst="op_8"><title>trend</title><path d="M321 -221 L321 -264 Q321 -274 311 -274 L101 -274" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="in_x_1" data-dst="mod_input_proj_4"><title></title><path d="M89 -22 L89 -50" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="mod_input_proj_4" data-dst="mod_decomposition_5"><title></title><path d="M89 -84 L89 -112" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="mod_decomposition_5" data-dst="mod_Linear_Seasonal_6"><title>seasonal</title><path d="M89 -146 L89 -187" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="mod_Linear_Seasonal_6" data-dst="op_8"><title>seasonal</title><path d="M89 -221 L89 -262" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-edge" data-src="op_8" data-dst="out_9"><title></title><path d="M89 -286 L89 -314" stroke="#18181b" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#parr-black)"/></g>
+<g class="nn-node" data-node-id="in_x_1"><title>Input: x
+dlinear.py:114
+def forward(self, x, attn_mask, tau, delta):</title><text class="paper-text" x="89" y="-5.9" text-anchor="middle" font-size="15" font-weight="600" fill="#18181b">Input  ·  x</text></g>
+<g class="nn-node" data-node-id="mod_input_proj_4"><title>self.input_proj
+dlinear.py:137
+x = self.input_proj(x)</title><rect x="0" y="-84" width="178" height="34" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/><text class="paper-text" x="89" y="-62.41" text-anchor="middle" font-size="13.5" font-weight="500" fill="#18181b">self.input_proj</text></g>
+<g class="nn-node" data-node-id="mod_decomposition_5"><title>self.decomposition
+dlinear.py:140
+seasonal, trend = self.decomposition(x)</title><rect x="0" y="-146" width="178" height="34" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/><text class="paper-text" x="89" y="-124.41" text-anchor="middle" font-size="13.5" font-weight="500" fill="#18181b">self.decomposition</text></g>
+<g class="nn-node" data-node-id="mod_Linear_Seasonal_6"><title>self.Linear_Seasonal
+dlinear.py:160
+seasonal_output = self.Linear_Seasonal(seasonal)</title><rect x="0" y="-221" width="178" height="34" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/><text class="paper-text" x="89" y="-199.41" text-anchor="middle" font-size="13.5" font-weight="500" fill="#18181b">self.Linear_Seasonal</text></g>
+<g class="nn-node" data-node-id="mod_Linear_Trend_7"><title>self.Linear_Trend
+dlinear.py:161
+trend_output = self.Linear_Trend(trend)</title><rect x="232" y="-221" width="178" height="34" rx="6" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/><text class="paper-text" x="321" y="-199.41" text-anchor="middle" font-size="13.5" font-weight="500" fill="#18181b">self.Linear_Trend</text></g>
+<g class="nn-node" data-node-id="op_8"><title>Add / Residual
+dlinear.py:164
+output = seasonal_output + trend_output</title><circle cx="89" cy="-274" r="12" fill="#ffffff" stroke="#18181b" stroke-width="1.8"/><path transform="translate(89 -274) rotate(0) scale(1.14286)" d="M-6 0H6 M0 -6V6" fill="none" stroke="#18181b" stroke-width="1.6" stroke-linecap="round"/></g>
+<g class="nn-node" data-node-id="out_9"><title>Output</title><text class="paper-text" x="89" y="-319.9" text-anchor="middle" font-size="15" font-weight="600" fill="#18181b">Output</text></g>
+<g class="nn-edge-label"><rect x="304.605" y="-182" width="32.79" height="15" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#18181b" stroke-width="0.85"/><text class="paper-text" x="321" y="-171.1" text-anchor="middle" font-size="10" font-weight="600" fill="#18181b" textLength="24.16" lengthAdjust="spacingAndGlyphs">trend</text></g>
+<g class="nn-edge-label"><rect x="304.605" y="-255" width="32.79" height="15" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#18181b" stroke-width="0.85"/><text class="paper-text" x="321" y="-244.1" text-anchor="middle" font-size="10" font-weight="600" fill="#18181b" textLength="24.16" lengthAdjust="spacingAndGlyphs">trend</text></g>
+<g class="nn-edge-label"><rect x="63.99" y="-174" width="50.02" height="15" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#18181b" stroke-width="0.85"/><text class="paper-text" x="89" y="-163.1" text-anchor="middle" font-size="10" font-weight="600" fill="#18181b" textLength="42.42" lengthAdjust="spacingAndGlyphs">seasonal</text></g>
+<g class="nn-edge-label"><rect x="63.99" y="-249" width="50.02" height="15" rx="4" fill="#ffffff" fill-opacity="0.95" stroke="#18181b" stroke-width="0.85"/><text class="paper-text" x="89" y="-238.1" text-anchor="middle" font-size="10" font-weight="600" fill="#18181b" textLength="42.42" lengthAdjust="spacingAndGlyphs">seasonal</text></g>
+</g>
+
+</svg>

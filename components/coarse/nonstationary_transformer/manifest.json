@@ -1,0 +1,675 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "nonstationary_transformer",
+  "name": "Non-stationary Transformer",
+  "run": "nonstationary_transformer_20261218_173117",
+  "paper": {
+    "title": "Non-stationary Transformers: Exploring the Stationarity in Time Series Forecasting",
+    "url": "https://arxiv.org/pdf/2205.14415",
+    "ref": "Fig. 2 · p. 4",
+    "page": 4,
+    "project": "https://github.com/thuml/Nonstationary_Transformers",
+    "map": "figures/paper.svg",
+    "source": "Nonstationary_Transformer.py",
+    "digest": "8c12c8bddbfe7414a87efee19f019079e62e9ad7cc4e7627cb25d2886ae60c33"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "59f18f35409d63fbdea13343b38ca4eaaf75aed81c23c9aa8335b0fb53102ac3",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 28,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/nonstationary_transformer/preprocessing",
+      "model": "nonstationary_transformer",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        32,
+        104
+      ],
+      "code": "code/components/preprocessing.py",
+      "round": null,
+      "role": "标准化与因子估计",
+      "note": "原始副本用于预测 τ、δ，标准化序列进入两路嵌入，均值和标准差跨过编码与解码直接送后处理。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输入",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "stat",
+            "norm",
+            "project"
+          ],
+          "native": {
+            "nodes": [
+              "raw",
+              "stats",
+              "norm",
+              "factors",
+              "init"
+            ],
+            "source": "Nonstationary_Transformer.py:29–39,114–130",
+            "steps": [
+              "x_enc [B,96,7] 与 x_dec",
+              "保留原始副本并断开梯度",
+              "时间轴求 μ、σ，方差加 1e−5",
+              "按变量标准化历史序列",
+              "原始值卷积与 σ 拼接，送入 MLP",
+              "τ 取指数前截至最大 80",
+              "另一投影器用 μ 估计 δ",
+              "末 48 步与未来 24 步零值拼接",
+              "两路序列、μ、σ、τ 和 δ"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "raw",
+              "stats",
+              "norm",
+              "factors",
+              "init"
+            ],
+            "source": "components/preprocessing.py:23–29,54–55,71–104",
+            "steps": [
+              "x_enc [B,96,7] 与 x_dec",
+              "保留原始副本并断开梯度",
+              "时间轴求 μ、σ，方差加 1e−5",
+              "按变量标准化历史序列",
+              "原始值卷积与 σ 拼接，送入 MLP",
+              "τ 取指数前截至最大 80",
+              "另一投影器用 μ 估计 δ",
+              "末 48 步与未来 24 步零值拼接",
+              "字典返回两路序列和原始副本",
+              "另含 μ、σ、τ [B,1]、δ [B,96]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 2.384185791015625e-07,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "norm_check",
+            "allclose": true,
+            "max_abs": 2.384185791015625e-07,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 12,
+          "total": 12
+        }
+      },
+      "caveat": "归一化可逆性",
+      "interface": [
+        "x_enc: [B, S, E]; forecast additionally x_dec: [B, L_dec, E]; imputation additionally mask: [B, S]; task_name selects the statistics and normalization branch.",
+        "x_enc: [B, S, E] (normalized for forecast/imputation/anomaly_detection, unchanged for classification); mean_enc: [B, 1, E]; std_enc: [B, 1, E]; tau: [B, 1]; delta: [B, S]; x_dec_new: [B, label_len + pred_len, E] or None."
+      ]
+    },
+    {
+      "id": "coarse/nonstationary_transformer/embedding_tokenization",
+      "model": "nonstationary_transformer",
+      "name": "EmbeddingTokenization",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        7,
+        35
+      ],
+      "code": "code/components/embedding_tokenization.py",
+      "round": null,
+      "role": "双路嵌入",
+      "note": "一个槽位同时返回两路嵌入，编码端和解码端的时间长度与权重各自独立。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "emb"
+          ],
+          "native": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "Nonstationary_Transformer.py:132",
+            "steps": [
+              "标准化 x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "components/embedding_tokenization.py:24",
+            "steps": [
+              "标准化 x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "双路调用 · enc_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        },
+        {
+          "id": "B",
+          "label": "解码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "emb"
+          ],
+          "native": {
+            "nodes": [
+              "de"
+            ],
+            "source": "Nonstationary_Transformer.py:135",
+            "steps": [
+              "x_dec_new [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "de"
+            ],
+            "source": "components/embedding_tokenization.py:30",
+            "steps": [
+              "x_dec_new [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "双路调用 · dec_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              72,
+              64
+            ],
+            "got_shape": [
+              2,
+              72,
+              64
+            ],
+            "checkpoint": "dec_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 6,
+          "total": 6
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x_enc: [B, S, E]; optional x_mark_enc: [B, S, M_mark]; forecast x_dec_new: [B, label_len + pred_len, E]; optional x_mark_dec: [B, label_len + pred_len, M_mark].",
+        "enc_tokens: [B, S, d_model]; dec_tokens: [B, label_len + pred_len, d_model] for forecast tasks or None otherwise."
+      ]
+    },
+    {
+      "id": "coarse/nonstationary_transformer/encoder",
+      "model": "nonstationary_transformer",
+      "name": "EncoderComponent",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        8,
+        45
+      ],
+      "code": "code/components/encoder.py",
+      "round": null,
+      "role": "去平稳注意力编码",
+      "note": "两个编码层都接收同一组 τ、δ。拆解槽直接调用原模型的 DSAttention 和 Encoder。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码器",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "enc"
+          ],
+          "native": {
+            "nodes": [
+              "enc"
+            ],
+            "source": "Nonstationary_Transformer.py:133",
+            "steps": [
+              "编码嵌入 [B,96,64] 与 τ、δ",
+              "每层输入生成 4 头 Q/K/V",
+              "打分 (τ QKᵀ + δ) / √16",
+              "Softmax、Dropout 后聚合 V",
+              "输出投影，残差相加与归一化",
+              "转置，两次卷积，再转回",
+              "残差相加与归一化",
+              "两层末端再做 LayerNorm",
+              "记忆 [B,96,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "enc"
+            ],
+            "source": "components/encoder.py:35–45",
+            "steps": [
+              "编码嵌入 [B,96,64] 与 τ、δ",
+              "每层输入生成 4 头 Q/K/V",
+              "打分 (τ QKᵀ + δ) / √16",
+              "Softmax、Dropout 后聚合 V",
+              "输出投影，残差相加与归一化",
+              "转置，两次卷积，再转回",
+              "残差相加与归一化",
+              "两层末端再做 LayerNorm",
+              "字典存 enc_out [B,96,64] 和 attns"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 34,
+          "total": 34
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "enc_tokens: [B, S, d_model]; tau: [B, 1]; delta: [B, S]; optional attn_mask.",
+        "enc_out: [B, S, d_model]; attns: list of per-layer attention outputs, normally all None because output_attention=False."
+      ]
+    },
+    {
+      "id": "coarse/nonstationary_transformer/decoder",
+      "model": "nonstationary_transformer",
+      "name": "DecoderComponent",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        7,
+        65
+      ],
+      "code": "code/components/decoder.py",
+      "round": null,
+      "role": "去平稳注意力解码",
+      "note": "自注意力将 δ 设为 None，交叉注意力再使用长度 96 的 δ。因果掩码来自外部 utils.masking。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码器",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "dec"
+          ],
+          "native": {
+            "nodes": [
+              "self",
+              "cross",
+              "proj"
+            ],
+            "source": "layers/Transformer_EncDec.py:98–116,126–135",
+            "steps": [
+              "解码嵌入 [B,72,64] 与 τ、δ",
+              "编码记忆 [B,96,64]",
+              "解码自注意力仅用 τ，遮住未来",
+              "残差归一化，生成交叉查询 Q",
+              "K/V 来自编码记忆，使用 τ 和 δ",
+              "残差归一化，卷积前馈",
+              "残差归一化与最终 LayerNorm",
+              "线性投影 64→7",
+              "解码值 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "self",
+              "cross",
+              "proj",
+              "result"
+            ],
+            "source": "components/decoder.py:51–65",
+            "steps": [
+              "解码嵌入 [B,72,64] 与 τ、δ",
+              "编码记忆 [B,96,64]",
+              "解码自注意力仅用 τ，遮住未来",
+              "残差归一化，生成交叉查询 Q",
+              "K/V 来自编码记忆，使用 τ 和 δ",
+              "残差归一化，卷积前馈",
+              "残差归一化与最终 LayerNorm",
+              "线性投影 64→7",
+              "字典存 dec_out [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "dec_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 30,
+          "total": 30
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "Forecast: dec_tokens: [B, label_len + pred_len, d_model], enc_out: [B, S, d_model], tau: [B, 1], delta: [B, S]. Non-forecast tasks do not instantiate or call the decoder.",
+        "Forecast: dec_out: [B, label_len + pred_len, c_out] after the decoder projection. Non-forecast no-op: the explicit identity path returns dec_tokens unchanged and has no parameters."
+      ]
+    },
+    {
+      "id": "coarse/nonstationary_transformer/postprocessing",
+      "model": "nonstationary_transformer",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        6,
+        49
+      ],
+      "code": "code/components/postprocessing.py",
+      "round": null,
+      "role": "反归一化与裁剪",
+      "note": "拆解类提供 set_forecast_length，验证器实例化后没有调用它。反归一化之后读取 pred_len 时失败。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输出",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "denorm"
+          ],
+          "native": {
+            "nodes": [
+              "restore",
+              "out"
+            ],
+            "source": "Nonstationary_Transformer.py:137–138,220",
+            "steps": [
+              "解码值 [B,72,7]",
+              "μ 与 σ 各 [B,1,7]",
+              "沿时间广播，计算 y × σ + μ",
+              "forward 截取最后 24 步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "restore",
+              "out"
+            ],
+            "source": "components/postprocessing.py:23–28,48–49",
+            "steps": [
+              "解码值 [B,72,7]",
+              "μ 与 σ 各 [B,1,7]",
+              "沿时间广播，计算 y × σ + μ",
+              "裁剪需要 self.pred_len",
+              "预期 [B,24,7]，属性缺失"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "AttributeError: 'Postprocessing' object has no attribute 'pred_len'",
+        "shape_ok": false,
+        "failure_category": "逻辑实现偏差",
+        "verdict": "FAIL",
+        "note": "Postprocessing.__init__ 漏传/漏存 self.pred_len",
+        "weights": {
+          "mapped": 0,
+          "total": 0
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "Forecast: dec_out: [B, label_len + pred_len, c_out], mean_enc and std_enc: [B, 1, E]. Imputation/anomaly_detection: enc_out: [B, S, d_model], mean_enc and std_enc. Classification: enc_out: [B, S, d_model], x_mark_enc: [B, S, M_mark].",
+        "Forecast: [B, pred_len, c_out]; imputation: [B, S, c_out]; anomaly_detection: [B, S, c_out]; classification: [B, num_class]."
+      ]
+    }
+  ],
+  "files": {
+    "code/components/decoder.py": "11f986d02d98cf41d247098344f6957a2186fa15206226812f859dc69811efdb",
+    "code/components/embedding_tokenization.py": "e79cdb21d3bf2522c529c7daaa3083fc427f548d6866011d1b776c66ff3a3fe7",
+    "code/components/encoder.py": "0d1b846cb8390c4a310fb1cfe39b401ca2ad24a5e2a9e8bf2dca128e7cc08c06",
+    "code/components/postprocessing.py": "885c1675ea5af5b7668fdca4965f2083bef777c62bb3894131200c85b0f3a622",
+    "code/components/preprocessing.py": "4747458af7adea2818586fd2c69aa990e15a7ea23d6ea6de8b093d4e083b5b8b",
+    "figures/decoder-A-assembled.svg": "3e6a0f06bce294e846b0f8d1e5cdd649f8453394fb2f666aae13550474c458c0",
+    "figures/decoder-A-native.svg": "6e898a0248f90db9fb87d5c1e6ba0e9873c021497eea3db5bb94e8f2cacd928e",
+    "figures/embedding_tokenization-A-assembled.svg": "44a3bcec9afe2cb7a670c97297d565183a57ea09664f4dd9097bc9b97c9eea60",
+    "figures/embedding_tokenization-A-native.svg": "aa6d0ec4969e3a0f2cd7b58903e305650964e06daa1842534b76176fd5ca9513",
+    "figures/embedding_tokenization-B-assembled.svg": "2b752527944803e2b81bc88788abb411d050b32cf17384e95323b0ab8f64e1c6",
+    "figures/embedding_tokenization-B-native.svg": "1751e5c3e0aa0bd4a7e08b3671681c28e799469c82286010e2c05204d1e6f11f",
+    "figures/encoder-A-assembled.svg": "696e97ee598210d4e4b3a866eb0172d48520048ece397ea7acfadcb82527e5e3",
+    "figures/encoder-A-native.svg": "c141c144d6c1d3ac544138771b63e287c18e9d796af31ecf00679a11346ca1a9",
+    "figures/forecast-assembled.svg": "0f296c60b953f14c921ef450be30df43d2df93e4f3cb83a05781fa2ccb9ccabf",
+    "figures/forecast-native.svg": "687af324f25a4b88f264150718359eaf5f72280e07f50054a03ee55bf0c33173",
+    "figures/forecast-trace.svg": "fd247109edc6375f002b7eb81a810c45d94002ccadd0813d78d436e63711806b",
+    "figures/paper.svg": "7db79e5477c79d963b2474fb5eaa976cfb4a7cdd1cc18c7feeb867cc287df776",
+    "figures/postprocessing-A-assembled.svg": "9b6ca23c17fd871eba1916615e5c79c0d9c9ceaafceff82e6987db60fb421599",
+    "figures/postprocessing-A-native.svg": "b2ab5c688aa489663ba4bf0b90f77cc6a9a857685898f167304e964bc3645274",
+    "figures/preprocessing-A-assembled.svg": "9ad172a343de5e6aa1d5374a272b62fea69d519b1fd8ad2a5338a484eb6a9f00",
+    "figures/preprocessing-A-native.svg": "32796fa51b45027a315624dc07e6131d26fdbaeb36a3753d6c555624a70a852b"
+  },
+  "generator": {
+    "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": null,
+  "l2_spans": [
+    [
+      559,
+      560
+    ],
+    [
+      570,
+      574
+    ]
+  ],
+  "l2": {
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": false,
+    "max_abs": null,
+    "error": "AttributeError: 'Postprocessing' object has no attribute 'pred_len'",
+    "shape_ok": false,
+    "failure_category": "逻辑实现偏差"
+  }
+}

@@ -1,0 +1,679 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "informer",
+  "name": "Informer",
+  "run": "informer_20261218_173402",
+  "paper": {
+    "title": "Informer: Beyond Efficient Transformer for Long Sequence Time-Series Forecasting",
+    "url": "https://arxiv.org/pdf/2012.07436",
+    "ref": "Fig. 2 · p. 2",
+    "page": 2,
+    "project": "https://github.com/zhouhaoyi/Informer2020",
+    "map": "figures/paper.svg",
+    "source": "Informer.py",
+    "digest": "95dee85f6c0642dbfeee7736d526f9e20a54b5f5871a7085343b6a8be3cf56d2"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "8998b524da63c4b25e03dc1b13487071c731b27c6e7ab7e7590f38c8e14a55d6",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 15,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/informer/preprocessing",
+      "model": "informer",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "noop",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        18
+      ],
+      "code": "code/preprocessing.py",
+      "round": null,
+      "role": "长期预测透传",
+      "note": "长期预测直接把历史序列交给编码嵌入。只有短期预测分支计算均值和标准差。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "长期预测",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "x",
+              "ee"
+            ],
+            "source": "Informer.py:77–78",
+            "steps": [
+              "x_enc [B,96,7]",
+              "原版无独立预处理调用",
+              "直接进入 enc_embedding",
+              "x_enc [B,96,7]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "pass"
+            ],
+            "source": "preprocessing.py:8–10",
+            "steps": [
+              "x_enc [B,96,7]",
+              "任务为 long_term_forecast",
+              "跳过短期归一化",
+              "x_enc, None, None"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "ltf_passthrough",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "x_enc: [B, L_enc, E]，原始编码输入；task_name: str。",
+        "三元组 (x_enc_processed, mean_enc, std_enc)。非 short_term_forecast 时为 (x_enc, None, None)；short_term_forecast 时为 ([B, L_enc, E], [B,1,E], [B,1,E])。"
+      ]
+    },
+    {
+      "id": "coarse/informer/embedding_tokenization",
+      "model": "informer",
+      "name": "DataEmbedding",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        113,
+        133
+      ],
+      "code": "code/embedding_tokenization.py",
+      "round": null,
+      "role": "双路嵌入",
+      "note": "编码端和解码端各调用一次 DataEmbedding，使用独立权重。长期预测直接使用传入的 x_dec。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "emb"
+          ],
+          "native": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "Informer.py:78",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "embedding_tokenization.py:128–133",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "单独调用 enc_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        },
+        {
+          "id": "B",
+          "label": "解码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "q"
+          ],
+          "native": {
+            "nodes": [
+              "de"
+            ],
+            "source": "Informer.py:79",
+            "steps": [
+              "x_dec [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "de"
+            ],
+            "source": "embedding_tokenization.py:128–133",
+            "steps": [
+              "x_dec [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "单独调用 dec_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              72,
+              64
+            ],
+            "got_shape": [
+              2,
+              72,
+              64
+            ],
+            "checkpoint": "dec_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 6,
+          "total": 6
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x: [B, L, C_in]；x_mark: [B, L, T] 或 None。编码器和解码器分别调用独立 DataEmbedding 实例。",
+        "embedded_sequence: [B, L, d_model]。"
+      ]
+    },
+    {
+      "id": "coarse/informer/encoder",
+      "model": "informer",
+      "name": "EncoderComponent",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        193,
+        249
+      ],
+      "code": "code/encoder.py",
+      "round": null,
+      "role": "稀疏编码与蒸馏",
+      "note": "两层注意力之间仅蒸馏一次，输出时间长度为 49。验收双方固定随机种子 999。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "两层编码与层间蒸馏",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "a",
+            "ds"
+          ],
+          "native": {
+            "nodes": [
+              "att1",
+              "distil",
+              "att2",
+              "memory"
+            ],
+            "source": "layers/Transformer_EncDec.py:18–24,39–51,61–80",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "Q/K/V 同源，随机抽取键",
+              "仅更新高稀疏度查询对应的上下文",
+              "Softmax 后直接与 V 相乘",
+              "残差归一化与卷积前馈",
+              "换轴，循环卷积使长度 96→98",
+              "批归一化，ELU，最大池化 98→49",
+              "转回后进入第二层稀疏注意力",
+              "残差前馈后做最终归一化",
+              "记忆 [B,49,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "att1",
+              "distil",
+              "att2",
+              "memory"
+            ],
+            "source": "encoder.py:62–68,164–172,185–190,229–249",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "Q/K/V 同源，随机抽取键",
+              "仅更新高稀疏度查询对应的上下文",
+              "Softmax 后另有 Dropout",
+              "残差归一化与卷积前馈",
+              "换轴，循环卷积使长度 96→98",
+              "批归一化，ELU，最大池化 98→49",
+              "转回后进入第二层稀疏注意力",
+              "残差前馈后做最终归一化",
+              "记忆 [B,49,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              49,
+              64
+            ],
+            "got_shape": [
+              2,
+              49,
+              64
+            ],
+            "checkpoint": "enc_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 41,
+          "total": 41
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x: [B, L_enc, d_model]；attn_mask=None。",
+        "encoder_hidden: [B, L_enc_out, d_model] 和 attentions 列表；output_attention=False 时列表元素为 None。"
+      ]
+    },
+    {
+      "id": "coarse/informer/decoder",
+      "model": "informer",
+      "name": "DecoderComponent",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        56,
+        116
+      ],
+      "code": "code/decoder.py",
+      "round": null,
+      "role": "稀疏解码与输出投影",
+      "note": "解码槽复用 encoder.py 里的注意力类，输出投影在槽内完成。验收在评估态运行。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码器",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "m",
+            "d",
+            "y"
+          ],
+          "native": {
+            "nodes": [
+              "causal",
+              "cross",
+              "proj"
+            ],
+            "source": "layers/Transformer_EncDec.py:98–116,126–135",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,49,64]",
+              "解码 Q/K/V 做因果稀疏注意力",
+              "外部 ProbMask 遮住未来键",
+              "残差归一化，得到交叉查询 Q",
+              "K/V 取编码记忆，无因果掩码",
+              "交叉注意力，残差归一化",
+              "两次卷积与第三次残差归一化",
+              "末端 LayerNorm，Linear 64→7",
+              "解码值 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "causal",
+              "cross",
+              "proj"
+            ],
+            "source": "decoder.py:39–53,97–116",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,49,64]",
+              "解码 Q/K/V 做因果稀疏注意力",
+              "根据查询位置构造因果掩码",
+              "残差归一化，得到交叉查询 Q",
+              "K/V 取编码记忆，无因果掩码",
+              "交叉注意力，残差归一化",
+              "两次卷积与第三次残差归一化",
+              "末端 LayerNorm，Linear 64→7",
+              "解码值 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "dec_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 30,
+          "total": 30
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "预测任务输入 x: [B, L_dec, d_model] 和 cross: [B, L_enc_out, d_model]；非预测任务由 IdentityDecoder 接收 encoder_output 并原样返回。",
+        "预测任务输出 decoded_output: [B, L_dec, c_out]；非预测任务为恒等透传 [B, L_enc_out, d_model]，该返回值不进入任务输出。"
+      ]
+    },
+    {
+      "id": "coarse/informer/postprocessing",
+      "model": "informer",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        6,
+        65
+      ],
+      "code": "code/postprocessing.py",
+      "round": null,
+      "role": "长期预测裁剪",
+      "note": "解码器已投影到 7 个变量。长期预测只截取未来段，两个空统计量不参与计算。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输出",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "out"
+            ],
+            "source": "Informer.py:131–134",
+            "steps": [
+              "解码值 [B,72,7]",
+              "long_forecast 返回全长",
+              "forward 取末 24 步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "out"
+            ],
+            "source": "postprocessing.py:37–47",
+            "steps": [
+              "decoder_output [B,72,7]",
+              "检查解码输出，跳过反归一化",
+              "截取末 pred_len 步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "slice_pred",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "预测任务需要 decoder_output: [B,L_dec,c_out]，短期预测还需 mean_enc/std_enc: [B,1,E]；插补和异常检测需要 encoder_output: [B,L_enc_out,d_model]；分类需要 encoder_output: [B,L_enc,d_model] 和 x_mark_enc: [B,L_enc]。",
+        "long_term_forecast/short_term_forecast: [B,pred_len,c_out]；imputation/anomaly_detection: [B,L_enc_out,c_out]；classification: [B,num_class]；未知任务返回 None。"
+      ]
+    }
+  ],
+  "files": {
+    "code/decoder.py": "2242386dc066884d6eee20c77c1a581ca568474ac5de38db7e02e872d617d544",
+    "code/embedding_tokenization.py": "6e05a27c5a3016c599b7e45cb7d0e4f48959fa140d42b93b10bf28947d511233",
+    "code/encoder.py": "ed7d45bde401a98d98032990a41d426ed63d0eb5dba48d2c45f82d6d124c493c",
+    "code/model.py": "1d861379fbde775480089b129d5b42ad92b3b265d252912d5f922a8514578233",
+    "code/postprocessing.py": "72ae83e42e63228763121ed8d177e6ac1c7cabcd663d93301cafa5371fe58da0",
+    "code/preprocessing.py": "8600ef198da4880a86d8c238d66294cba20020ba7a2eb2d3feead4f3fac1e3ba",
+    "figures/decoder-A-assembled.svg": "4609ef952a9dab83acb8fbd84581199c836b7cfd8f5766f02a6131fecbe06812",
+    "figures/decoder-A-native.svg": "e2d86c6ebec4b16b5dbd04c9e065020f4b3a561d6db6d172cbf35c3f6076daa0",
+    "figures/embedding_tokenization-A-assembled.svg": "acdb22c63920c90e16be8bd706af44dd0586a1dbbf2e6f4e485e3b1650344c07",
+    "figures/embedding_tokenization-A-native.svg": "1652a235220f023cde0f68241e7f23b4cb236eb0ac7a5b9e30d8c297b43a66fa",
+    "figures/embedding_tokenization-B-assembled.svg": "9d7589de67cc2cd5e1d6718a15c8db80b3c2ffa4beb75e9cf685177277c46d53",
+    "figures/embedding_tokenization-B-native.svg": "362282645367c1d2a86cc7276597e697de3f2a40f08312a6bc43dd45ab53ff75",
+    "figures/encoder-A-assembled.svg": "03606cf42f57b68621c6f7a4a43a91a49c8aa0932d6240f07b77efe95de8e838",
+    "figures/encoder-A-native.svg": "c3e823fecefeea752dbbc7c7df63f6216c9812c7ea668b05101e501942734100",
+    "figures/forecast-assembled.svg": "a1545acf8e66ef5b0259ef83029f42aa2d9810c566ba199be9cb62dae9ba6211",
+    "figures/forecast-native.svg": "46bc47560eca1a6ff4742842c60b466e01308508afe6c7f3ec5139f61a9cb3a4",
+    "figures/forecast-trace.svg": "2e2f653f52aa814a056c73ee3e45688fa8ab5bb27dedef2cbaa5f2247bf3a841",
+    "figures/paper.svg": "773b9f01f6c7445f7f59fbb7f8ece86239d63750da1f1e1c13890b26ec414039",
+    "figures/postprocessing-A-assembled.svg": "8feaf5fff29f4b6a36d5dc59c6fd84f31dd6ee3fa5e4bbbdb33347f025c78d5e",
+    "figures/postprocessing-A-native.svg": "5d92c7e5f17efee93484430809ee2084b9f24e7de20bed85ca9c2b217bd5794a",
+    "figures/preprocessing-A-assembled.svg": "bd784dd8e6f1408dc120564b019e89a5ba93663b6e38032252ed97de590bdb04",
+    "figures/preprocessing-A-native.svg": "3c66d91097dc966400027805b0aa8b534a0ccb39125f13099132e960e38b2734"
+  },
+  "generator": {
+    "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": [
+    "model.py",
+    49
+  ],
+  "l2_spans": [
+    [
+      630,
+      632
+    ],
+    [
+      640,
+      643
+    ]
+  ],
+  "l2": {
+    "expected_shape": [
+      2,
+      24,
+      7
+    ],
+    "got_shape": [
+      2,
+      24,
+      7
+    ],
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": true,
+    "max_abs": 0.0,
+    "shape_ok": true
+  }
+}

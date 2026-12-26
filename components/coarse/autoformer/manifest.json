@@ -1,0 +1,657 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "autoformer",
+  "name": "Autoformer",
+  "run": "autoformer_20261218_172729",
+  "paper": {
+    "title": "Autoformer: Decomposition Transformers with Auto-Correlation for Long-Term Series Forecasting",
+    "url": "https://arxiv.org/pdf/2106.13008",
+    "ref": "Fig. 1 · p. 4",
+    "page": 4,
+    "project": "https://github.com/thuml/Autoformer",
+    "map": "figures/paper.svg",
+    "source": "Autoformer.py",
+    "digest": "e7d31b5071e4412bcece030f343450d2ca93932988ee912b95058d9955473810"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "071fe7a3ed6b3a01778df44b2346eb1bcafd9c1b2cb3998256223134caad802b",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 24,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/autoformer/preprocessing",
+      "model": "autoformer",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        7,
+        33
+      ],
+      "code": "code/preprocessing.py",
+      "round": null,
+      "role": "分解与双路初始化",
+      "note": "季节初值送入解码嵌入，趋势初值直接送入解码器。验证器仅将季节初值与自身比较。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码初始化",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "init"
+          ],
+          "native": {
+            "nodes": [
+              "avg",
+              "trend",
+              "season"
+            ],
+            "source": "Autoformer.py:90–99",
+            "steps": [
+              "x_enc [B,96,7]",
+              "由 x_dec 取得批量和通道数",
+              "创建 24 步均值与零占位",
+              "端点复制 · 25 步移动平均",
+              "趋势为均值序列，季节为残差",
+              "趋势末 48 步拼接 24 步全局均值",
+              "季节末 48 步拼接零占位",
+              "季节与趋势各 [B,72,7]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "avg",
+              "trend",
+              "season"
+            ],
+            "source": "preprocessing.py:16–33",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_dec 可省，默认用输入通道数",
+              "按输入类型创建零占位",
+              "端点复制 · 25 步移动平均",
+              "趋势为均值序列，季节为残差",
+              "趋势末 48 步拼接 24 步全局均值",
+              "季节末 48 步拼接零占位",
+              "字典另含 mean 与 zeros",
+              "季节与趋势各 [B,72,7]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "seasonal_init_shape",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": "同一张量自比较",
+      "interface": [
+        "预测任务：x_enc [B,L,D_in]，可选 x_dec [B,L_dec,D_dec]；非预测任务：x_enc [B,L,D_in]。输出变量维由 x_enc 或 x_dec 的最后一维确定。",
+        "预测任务：seasonal_init [B,label_len+pred_len,D_in]，trend_init [B,label_len+pred_len,D_in]，mean/zeros [B,pred_len,D_in]。非预测任务：NoOpPreprocessing 仅返回输入张量的恒等引用，不产生学习参数。"
+      ]
+    },
+    {
+      "id": "coarse/autoformer/embedding_tokenization",
+      "model": "autoformer",
+      "name": "EmbeddingTokenization",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        126,
+        141
+      ],
+      "code": "code/embedding_tokenization.py",
+      "round": null,
+      "role": "双路嵌入",
+      "note": "一个槽位同时返回两路嵌入，编码端和解码端的时间长度与权重各自独立。两路都不叠加位置编码。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "Autoformer.py:101",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "不加位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "embedding_tokenization.py:137",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "双路调用 · enc_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "不加位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        },
+        {
+          "id": "B",
+          "label": "解码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "de"
+            ],
+            "source": "Autoformer.py:104",
+            "steps": [
+              "seasonal_init [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "不加位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "de"
+            ],
+            "source": "embedding_tokenization.py:140",
+            "steps": [
+              "seasonal_init [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "双路调用 · dec_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "不加位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              72,
+              64
+            ],
+            "got_shape": [
+              2,
+              72,
+              64
+            ],
+            "checkpoint": "dec_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 4,
+          "total": 4
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "编码：x_enc [B,L,D_enc]，x_mark_enc [B,L,M] 或 None。预测解码：seasonal_init [B,T,D_dec]，x_mark_dec [B,T,M_dec] 或 None。",
+        "enc_out [B,L,d_model]；预测时额外输出 dec_out [B,T,d_model]。"
+      ]
+    },
+    {
+      "id": "coarse/autoformer/encoder",
+      "model": "autoformer",
+      "name": "EncoderComponent",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        139,
+        167
+      ],
+      "code": "code/encoder.py",
+      "round": null,
+      "role": "自相关编码",
+      "note": "拆解版 encoder.py 第 117 行在赋值前读取 y。后续步骤来自静态代码，原版将 y 初始化为 x。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码器",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "ac",
+            "ed1",
+            "ef",
+            "ed2"
+          ],
+          "native": {
+            "nodes": [
+              "enc",
+              "eres",
+              "memory"
+            ],
+            "source": "layers/Autoformer_EncDec.py:95–106,120–137",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "每层将输入投影成 4 头 Q/K/V",
+              "Q 与 K 做 FFT 相关",
+              "按时延权重聚合 V 并投影",
+              "Dropout 后残差相加",
+              "第一次分解，取季节项 x",
+              "y = x，转置时间轴与通道轴",
+              "卷积 64→128，GELU，Dropout",
+              "卷积 128→64，转回，Dropout",
+              "再做残差相加与第二次分解",
+              "两层之后做季节归一化",
+              "记忆 [B,96,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "enc",
+              "eres",
+              "memory"
+            ],
+            "source": "encoder.py:113–136",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "每层将输入投影成 4 头 Q/K/V",
+              "Q 与 K 做 FFT 相关",
+              "按时延权重聚合 V 并投影",
+              "Dropout 后残差相加",
+              "第一次分解，取季节项 x",
+              "第 117 行读取未赋值的 y",
+              "以下为未执行的静态路径",
+              "残差与第二次分解，季节归一化",
+              "预期 [B,96,64]，未生成"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "UnboundLocalError: cannot access local variable 'y' where it is not associated with a value",
+        "shape_ok": false,
+        "failure_category": "逻辑实现偏差",
+        "verdict": "FAIL",
+        "note": "encoder.py 第 117 行遗漏 `y = x` 赋值",
+        "weights": {
+          "mapped": 2,
+          "total": 22
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x [B,L,d_model]；内部 q/k/v 为 [B,L,H,d_model//H]。",
+        "enc_out [B,L,d_model]；attentions 为每层一个元素，当前 output_attention=False 因而均为 None。"
+      ]
+    },
+    {
+      "id": "coarse/autoformer/decoder",
+      "model": "autoformer",
+      "name": "DecoderComponent",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        87,
+        148
+      ],
+      "code": "code/decoder.py",
+      "round": null,
+      "role": "自相关解码与趋势累加",
+      "note": "decoder.py 第 48 行在赋值前读取 y。第 78 行另有趋势通道对齐，当前配置两侧均为 7 个通道。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码器",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "self",
+            "dd1",
+            "cross",
+            "dd2",
+            "df",
+            "dd3",
+            "trend"
+          ],
+          "native": {
+            "nodes": [
+              "dec",
+              "dres",
+              "proj",
+              "acc"
+            ],
+            "source": "layers/Autoformer_EncDec.py:161–203",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,96,64]",
+              "趋势初值 [B,72,7]",
+              "解码端生成 Q/K/V 做自相关",
+              "残差相加与第一次分解",
+              "交叉 Q 来自解码，K/V 来自记忆",
+              "K/V 截至 72 步，做时延聚合",
+              "残差相加与第二次分解",
+              "y = x，卷积前馈与 Dropout",
+              "残差相加与第三次分解",
+              "三项趋势之和卷积投影后加初值",
+              "季节归一化与线性投影",
+              "季节和趋势各 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec",
+              "dres",
+              "proj",
+              "acc"
+            ],
+            "source": "decoder.py:41–84",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,96,64]",
+              "趋势初值 [B,72,7]",
+              "解码端生成 Q/K/V 做自相关",
+              "残差相加与第一次分解",
+              "交叉 Q 来自解码，K/V 来自记忆",
+              "K/V 截至 72 步，做时延聚合",
+              "残差相加与第二次分解",
+              "第 48 行读取未赋值的 y",
+              "以下为未执行的静态路径",
+              "残差相加与第三次分解",
+              "趋势投影并按通道对齐后累加",
+              "季节归一化与投影",
+              "预期两支 [B,72,7]，未生成"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "UnboundLocalError: cannot access local variable 'y' where it is not associated with a value",
+        "shape_ok": false,
+        "failure_category": "逻辑实现偏差",
+        "verdict": "FAIL",
+        "note": "decoder.py 第 48 行遗漏 `y = x` 赋值",
+        "weights": {
+          "mapped": 23,
+          "total": 23
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "预测任务：dec_out [B,T,d_model]，cross=enc_out [B,L,d_model]，trend=trend_init [B,T,D_in]。非预测任务不使用 Decoder。",
+        "预测任务：seasonal_part [B,T,c_out]，trend_part [B,T,c_out]。非预测任务：NoOpDecoder 显式透传 seasonal 输入并对可选 trend 返回零张量，不包含学习参数。"
+      ]
+    },
+    {
+      "id": "coarse/autoformer/postprocessing",
+      "model": "autoformer",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        6,
+        49
+      ],
+      "code": "code/postprocessing.py",
+      "round": null,
+      "role": "双支重构与裁剪",
+      "note": "model.py 第 74 行注入 pred_len，单独验收时没有这次赋值。未修复的编码与解码层也会阻断整模运行。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输出",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "pred"
+          ],
+          "native": {
+            "nodes": [
+              "sum",
+              "out"
+            ],
+            "source": "Autoformer.py:108–109,146",
+            "steps": [
+              "季节和趋势各 [B,72,7]",
+              "forecast 内趋势与季节相加",
+              "将完整序列返回 forward",
+              "截取最后 24 个时间步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "sum",
+              "out",
+              "length"
+            ],
+            "source": "postprocessing.py:21–22",
+            "steps": [
+              "季节和趋势各 [B,72,7]",
+              "从元组取出两支",
+              "季节与趋势相加",
+              "读取装配器注入的 pred_len",
+              "截取最后 24 个时间步",
+              "预期预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "AttributeError: 'Postprocessing' object has no attribute 'pred_len'",
+        "shape_ok": false,
+        "failure_category": "逻辑实现偏差",
+        "verdict": "FAIL",
+        "note": "Postprocessing.__init__ 漏传/漏存 self.pred_len"
+      },
+      "caveat": "装配器注入 pred_len",
+      "interface": [
+        "预测：seasonal_part 与 trend_part 均为 [B,T,c_out]；插补/异常检测：enc_out [B,L,d_model]；分类：enc_out [B,L,d_model] 和 x_mark_enc [B,L,M]。",
+        "预测：[B,pred_len,c_out]；插补：[B,L,c_out]；异常检测：[B,L,c_out]；分类：[B,num_class]。"
+      ]
+    }
+  ],
+  "files": {
+    "code/common.py": "c591a56df001f7cd2cda43bbe46d8262b4b617836b999a888e2388e4cedab401",
+    "code/decoder.py": "7e5b5070434ed9882b779dce3986125f70a64a508e0c7c2152341bb7de686b04",
+    "code/embedding_tokenization.py": "b5f1e25a87a2eb3bfa802b6828f0d8918af256450b839bad4f6b87216de3f79d",
+    "code/encoder.py": "6bd50520efd485f94ec60307c01ceff175e3239cb06979d5377dbbcbeab15366",
+    "code/model.py": "12e55f020a22ee96754c8180d8e9bd57862415b80eae1a32d6f17bc2eb914033",
+    "code/postprocessing.py": "0bd7dfe7acfc619fbe3722ef82f0b54fd50a0e8fe6fed3c05fce481d6a66456b",
+    "code/preprocessing.py": "73055f42945e428833182ba5056606a554fb98340d1d3436bcc08ce6404a3939",
+    "figures/decoder-A-assembled.svg": "3216890f24759286c7a18387c108ce64b8dfd668a7b58c11c9e5d258b8a0a8ae",
+    "figures/decoder-A-native.svg": "620069770eb8629669fcf8e901c2b468a019d7cd92a1409905e08d5a0af3b739",
+    "figures/embedding_tokenization-A-assembled.svg": "5371d21757977a54f0bb9fc51791af14131027c7369e99102ae9bc9895c33961",
+    "figures/embedding_tokenization-A-native.svg": "243a71b31d2f1ad2edac980dec0a5f422af39a93f116cf326ec009e121592e5d",
+    "figures/embedding_tokenization-B-assembled.svg": "3830ae6354e2ce731a560d17b1f75b434abd076cf1b381d66a9d6ad3f1b8005e",
+    "figures/embedding_tokenization-B-native.svg": "7502135f70809c9b8e65b0295770758c6c05e73fca4af00dfd4eb8f34e780bf5",
+    "figures/encoder-A-assembled.svg": "2fd6da13062d551d607c4f8cb51f35c914b0e772804ecc305f6dbc7d38fed722",
+    "figures/encoder-A-native.svg": "aed951fd6a1d9ee2cf34e315b84e8cf9a824a997d7466c591414f7a93039e409",
+    "figures/forecast-assembled.svg": "6893ed7dc7bc70710748a58dff7919b9a27e5d019df686ce21f9095412e03ea7",
+    "figures/forecast-native.svg": "ce7d60e08bcc526cad3e8c0261aff48a51bb27f026f039490eaf9c50613f6fcc",
+    "figures/forecast-trace.svg": "389728c6129fc772bfbea9459a0e2de78e054cd29c082810bd4b8b9bc2f0b546",
+    "figures/paper.svg": "fe01413a33fd95c0206543b007485c14903e8312a8d84b877306fc5bbc913187",
+    "figures/postprocessing-A-assembled.svg": "c65e1277f4330145ba42a34c2fe83c8ce9d5c3eadaaf41596abb15905089514f",
+    "figures/postprocessing-A-native.svg": "806e7b767ce314ed2cec882c5177ede9eb814f23adda47b224a2417fbd619f49",
+    "figures/preprocessing-A-assembled.svg": "ce02e9a2ce341598ae81ce51c888274c45830a3ed55576e36647f4b9b88b2cb5",
+    "figures/preprocessing-A-native.svg": "fdfdbc914b77b78ad30f7903fcfbfb9cff7474aaf4578d4c52e5224637240a27"
+  },
+  "generator": {
+    "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": [
+    "model.py",
+    76
+  ],
+  "l2_spans": [
+    [
+      301,
+      303
+    ],
+    [
+      325,
+      330
+    ]
+  ],
+  "l2": {
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": false,
+    "max_abs": null,
+    "error": "UnboundLocalError: cannot access local variable 'y' where it is not associated with a value",
+    "shape_ok": false,
+    "failure_category": "逻辑实现偏差"
+  }
+}

@@ -1,0 +1,729 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "fedformer",
+  "name": "FEDformer",
+  "run": "fedformer_20261218_173416",
+  "paper": {
+    "title": "FEDformer: Frequency Enhanced Decomposed Transformer for Long-term Series Forecasting",
+    "url": "https://arxiv.org/pdf/2201.12740",
+    "ref": "Fig. 2 · p. 3",
+    "page": 3,
+    "project": "https://github.com/MAZiqing/FEDformer",
+    "map": "figures/paper.svg",
+    "source": "FEDformer.py",
+    "digest": "2d9051784362cf848f061cfec9038aff8ec2bb3047abdffe47f0ad0abdf88e62"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "beaf87536778ab0ca190c017453a362e84059f5c813ba54a4015b43144b3c84e",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 24,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/fedformer/preprocessing",
+      "model": "fedformer",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        7,
+        58
+      ],
+      "code": "code/components/preprocessing.py",
+      "round": null,
+      "role": "分解与双路初始化",
+      "note": "原版用 F.pad 补未来季节项，拆解版显式拼接零张量。验证器只将季节初值与自身比较。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码初始化",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "init"
+          ],
+          "native": {
+            "nodes": [
+              "avg",
+              "trend",
+              "season"
+            ],
+            "source": "FEDformer.py:121–125",
+            "steps": [
+              "x_enc [B,96,7]",
+              "沿时间取均值并复制 24 次",
+              "端点复制 · 25 步移动平均",
+              "趋势为均值序列，季节为残差",
+              "趋势末 48 步拼接 24 步全局均值",
+              "季节末 48 步经 F.pad 补零",
+              "季节与趋势各 [B,72,7]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "avg",
+              "trend",
+              "season"
+            ],
+            "source": "components/preprocessing.py:21–58",
+            "steps": [
+              "x_enc [B,96,7]",
+              "检查输入秩和历史长度",
+              "端点复制 · 25 步移动平均",
+              "趋势为均值序列，季节为残差",
+              "趋势末 48 步拼接 24 步全局均值",
+              "季节末 48 步拼接同类型零张量",
+              "季节与趋势各 [B,72,7]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "s_init_shape",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": "同一张量自比较",
+      "interface": [
+        "Forecast path only: x_enc [B, seq_len, D]. The component additionally uses configured label_len, pred_len, and moving_avg kernel size.",
+        "seasonal_init [B, label_len + pred_len, D], where the last label_len positions are the seasonal history and the final pred_len positions are zeros; trend_init [B, label_len + pred_len, D], where the last label_len positions are trend history and the final pred_len positions repeat the variable-wise mean of x_enc."
+      ]
+    },
+    {
+      "id": "coarse/fedformer/embedding_tokenization",
+      "model": "fedformer",
+      "name": "EmbeddingTokenization",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        6,
+        48
+      ],
+      "code": "code/components/embedding_tokenization.py",
+      "round": null,
+      "role": "双路嵌入",
+      "note": "一个槽位同时返回两路嵌入，编码端和解码端的时间长度与权重各自独立。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "FEDformer.py:127",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "ee"
+            ],
+            "source": "components/embedding_tokenization.py:38",
+            "steps": [
+              "x_enc [B,96,7]",
+              "x_mark_enc [B,96,4]",
+              "双路调用 · enc_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "编码端输入 [B,96,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        },
+        {
+          "id": "B",
+          "label": "解码端",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "de"
+            ],
+            "source": "FEDformer.py:128",
+            "steps": [
+              "seasonal_init [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "de"
+            ],
+            "source": "components/embedding_tokenization.py:43–46",
+            "steps": [
+              "seasonal_init [B,72,7]",
+              "x_mark_dec [B,72,4]",
+              "双路调用 · dec_embedding",
+              "循环填充 · Conv1d 7→64",
+              "叠加时间投影 4→64",
+              "叠加正弦与余弦位置编码",
+              "Dropout",
+              "解码端输入 [B,72,64]"
+            ],
+            "detail": "figures/embedding_tokenization-B-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              72,
+              64
+            ],
+            "got_shape": [
+              2,
+              72,
+              64
+            ],
+            "checkpoint": "dec_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 6,
+          "total": 6
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "encoded path input x_enc [B, L_enc, enc_in] with optional x_mark_enc; forecast-only decoder input decoder_seasonal_init [B, label_len + pred_len, dec_in] with optional x_mark_dec.",
+        "encoded_enc [B, L_enc, d_model] and, on the forecast path, decoded_init [B, label_len + pred_len, d_model]."
+      ]
+    },
+    {
+      "id": "coarse/fedformer/encoder",
+      "model": "fedformer",
+      "name": "EncoderSlot",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        13,
+        71
+      ],
+      "code": "code/components/encoder.py",
+      "round": null,
+      "role": "频域编码",
+      "note": "两层共享 FourierBlock。验证器从原模型同步了随机频率索引，核对数值时须保留这一条件。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "编码器",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "feb",
+            "ed1",
+            "ef",
+            "ed"
+          ],
+          "native": {
+            "nodes": [
+              "enc",
+              "eres",
+              "memory"
+            ],
+            "source": "layers/Autoformer_EncDec.py:95–106,120–137",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "每层将输入投影成 4 头 Q/K/V",
+              "FourierBlock 仅取 Q",
+              "rFFT 后取 32 个频率",
+              "复权重变换与 irFFT",
+              "合并各头并做输出投影",
+              "Dropout 后残差相加",
+              "第一次分解，取季节项 x",
+              "y = x，转置时间轴与通道轴",
+              "卷积 64→128，GELU，Dropout",
+              "卷积 128→64，转回，Dropout",
+              "再做残差相加与第二次分解",
+              "两层之后做季节归一化",
+              "记忆 [B,96,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "enc",
+              "eres",
+              "memory"
+            ],
+            "source": "components/encoder.py:13–71",
+            "steps": [
+              "编码嵌入 [B,96,64]",
+              "每层将输入投影成 4 头 Q/K/V",
+              "共用原版的频域与编码层实现",
+              "FourierBlock 仅取 Q",
+              "rFFT 后取 32 个频率",
+              "复权重变换与 irFFT",
+              "合并各头并做输出投影",
+              "Dropout 后残差相加",
+              "第一次分解，取季节项 x",
+              "y = x，转置后做卷积前馈",
+              "转回时间在前的布局",
+              "再做残差相加与第二次分解",
+              "两层之后做季节归一化",
+              "记忆 [B,96,64] 与注意力列表"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              64
+            ],
+            "got_shape": [
+              2,
+              96,
+              64
+            ],
+            "checkpoint": "enc_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 26,
+          "total": 26
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "encoded_enc [B, L_enc, d_model], with optional attn_mask. AutoCorrelationLayer projects this to query, key, and value tensors of shape [B, L_enc, H, d_model/H].",
+        "encoded_enc_out [B, L_enc, d_model] and a per-layer attention list. FourierBlock and MultiWaveletTransform return None attention tensors, matching the source."
+      ]
+    },
+    {
+      "id": "coarse/fedformer/decoder",
+      "model": "fedformer",
+      "name": "DecoderSlot",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        19,
+        120
+      ],
+      "code": "code/components/decoder.py",
+      "round": null,
+      "role": "频域解码与趋势累加",
+      "note": "当前配置使用 FourierCrossAttention。交叉计算用 K 的频谱聚合，验证器同步了查询与键的频率索引。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "解码器",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "db",
+            "d1",
+            "att",
+            "d2",
+            "ff",
+            "d",
+            "t"
+          ],
+          "native": {
+            "nodes": [
+              "dec",
+              "dres",
+              "proj",
+              "acc"
+            ],
+            "source": "layers/Autoformer_EncDec.py:161–203",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,96,64]",
+              "趋势初值 [B,72,7]",
+              "自交互以解码 Q 做 FourierBlock",
+              "残差相加与第一次分解",
+              "交叉 Q 来自解码，K/V 来自记忆",
+              "频域相关用 Q、K，聚合 K",
+              "残差相加与第二次分解",
+              "y = x，卷积前馈与 Dropout",
+              "残差相加与第三次分解",
+              "三项趋势之和卷积投影后加初值",
+              "季节归一化与线性投影",
+              "季节和趋势各 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec",
+              "dres",
+              "proj",
+              "acc"
+            ],
+            "source": "components/decoder.py:19–120",
+            "steps": [
+              "解码嵌入 [B,72,64]",
+              "编码记忆 [B,96,64]",
+              "趋势初值 [B,72,7]",
+              "调用原版频域层与解码层",
+              "自交互以解码 Q 做 FourierBlock",
+              "残差相加与第一次分解",
+              "交叉 Q 来自解码，K/V 来自记忆",
+              "频域相关用 Q、K，聚合 K",
+              "残差相加与第二次分解",
+              "y = x，卷积前馈与 Dropout",
+              "残差相加与第三次分解",
+              "三项趋势之和卷积投影后加初值",
+              "季节归一化与线性投影",
+              "季节和趋势各 [B,72,7]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "dec_s",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              72,
+              7
+            ],
+            "got_shape": [
+              2,
+              72,
+              7
+            ],
+            "checkpoint": "dec_t",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 27,
+          "total": 27
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "decoded_init [B, label_len + pred_len, d_model], encoded_enc_out [B, L_enc, d_model], and decoder_trend_init [B, label_len + pred_len, c_out]. Self-correlation uses Q=K=V=decoded_init; cross-correlation uses decoded_init as Q and encoded_enc_out as K and V.",
+        "seasonal_part [B, label_len + pred_len, c_out] and trend_part [B, label_len + pred_len, c_out]. trend_part is decoder_trend_init plus the serial sum of residual_trend from every decoder layer."
+      ]
+    },
+    {
+      "id": "coarse/fedformer/postprocessing",
+      "model": "fedformer",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        6,
+        92
+      ],
+      "code": "code/components/postprocessing.py",
+      "round": null,
+      "role": "双支重构与裁剪",
+      "note": "预测分支只做双路相加和时间裁剪。两路缺一时，拆解版本会先抛出异常。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测输出",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "y"
+          ],
+          "native": {
+            "nodes": [
+              "sum",
+              "out"
+            ],
+            "source": "FEDformer.py:133–134,168",
+            "steps": [
+              "季节和趋势各 [B,72,7]",
+              "forecast 内趋势与季节相加",
+              "将完整序列返回 forward",
+              "截取最后 24 个时间步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "sum",
+              "out"
+            ],
+            "source": "components/postprocessing.py:35–37",
+            "steps": [
+              "季节和趋势各 [B,72,7]",
+              "检查两支都已提供",
+              "趋势与季节相加",
+              "截取最后 24 个时间步",
+              "预测 [B,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "add+slice",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 0,
+          "total": 0
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "Forecast: seasonal_part and trend_part [B, label_len + pred_len, c_out]. Imputation and anomaly detection: encoded_enc_out [B, L, d_model]. Classification: encoded_enc_out [B, L, d_model] and x_mark_enc in the source's broadcast-compatible format.",
+        "Forecast [B, pred_len, c_out]; imputation [B, L, c_out]; anomaly detection [B, L, c_out]; classification [B, num_class]."
+      ]
+    }
+  ],
+  "files": {
+    "code/components/decoder.py": "d2153912c3747d2f392af2fce9b1b7b71054c5a66d15e0a6a9988929be3f9eb7",
+    "code/components/embedding_tokenization.py": "e20fbacb35bc02489fb6140fa7dd1648b41101e2d526ede22407558277ad2640",
+    "code/components/encoder.py": "f9387f772dc7979b79a20d61ab3b30836115f566cdf027a6f45790b40cf53ab6",
+    "code/components/postprocessing.py": "cf87fbdb52ef7931a6d07b6b5ea051503b0f628f9193a34164c5afb8686d087e",
+    "code/components/preprocessing.py": "ebf521bffd7beecda40b76676e350ddfe9359c4d67d89b49e1f61f72059ab512",
+    "figures/decoder-A-assembled.svg": "265d9dd9c1e680cfe8d369eaa894122a5fabe931495fe96f75f3928673e12ad5",
+    "figures/decoder-A-native.svg": "318529a7db4d226e57ef6fbb7de207a92856eaeaa8407fa2bf93429667cb15a7",
+    "figures/embedding_tokenization-A-assembled.svg": "26ead0cf753c0c4787a0c033d80dd48f5861945676ee73d463455ebf96380303",
+    "figures/embedding_tokenization-A-native.svg": "1652a235220f023cde0f68241e7f23b4cb236eb0ac7a5b9e30d8c297b43a66fa",
+    "figures/embedding_tokenization-B-assembled.svg": "2bbb6eac5221912bfad8f7bb256d2b1d582e19cc843f55390e298fc20ce04d63",
+    "figures/embedding_tokenization-B-native.svg": "c9d17f959dbdcdc2b3efa616fd50242ee4a17644e49be199c2e90e8313998f16",
+    "figures/encoder-A-assembled.svg": "1c999e003c3d25092b233c30471010ebfaf61956c33065cc205e98f421ddc8e8",
+    "figures/encoder-A-native.svg": "148b3d3694aa23dde93389d3d10b6452507ee434e586febfa2a20ed26a51af0d",
+    "figures/forecast-assembled.svg": "afb33a30ce40276c4d764eb7a6c01cd30fb1e87d381385100beac60e0077fc71",
+    "figures/forecast-native.svg": "926cfc4cf07e3b175ab700a9c4187f84ef19a8aba4a679b90344efcdaedef87e",
+    "figures/forecast-trace.svg": "12fc04230bdaabc8fddc1d434aeef70edf2db1457014dc63bf40cdc1f85cc1e9",
+    "figures/paper.svg": "35883fe6e485d6b8b8bca3b256309d76f87a8a4027db609749f26102c3ac7299",
+    "figures/postprocessing-A-assembled.svg": "0fc4ed1f41ab95f0b7588f094a7e9c5b4661f5dbc99b46a7a87355ff470d8355",
+    "figures/postprocessing-A-native.svg": "806e7b767ce314ed2cec882c5177ede9eb814f23adda47b224a2417fbd619f49",
+    "figures/preprocessing-A-assembled.svg": "50f6953401f24c4dadfd3cba922b8458bd820cd452717972723e0d5d355377d5",
+    "figures/preprocessing-A-native.svg": "2f8c35395e541921034677c70ef73fe73fcac98d3219949d80172882707cce9c"
+  },
+  "generator": {
+    "recipes_a.py": "64cd96f30894798bd356edb925f8c35a9868a8d5bb1804a919d3532f9f62338a",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": null,
+  "l2_spans": [
+    [
+      697,
+      698
+    ],
+    [
+      704,
+      706
+    ]
+  ],
+  "l2": {
+    "expected_shape": [
+      2,
+      24,
+      7
+    ],
+    "got_shape": [
+      2,
+      24,
+      7
+    ],
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": true,
+    "max_abs": 0.0,
+    "shape_ok": true
+  }
+}

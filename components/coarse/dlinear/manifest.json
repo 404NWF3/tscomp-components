@@ -1,0 +1,580 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "dlinear",
+  "name": "DLinear",
+  "run": "dlinear_20261218_172702",
+  "paper": {
+    "title": "Are Transformers Effective for Time Series Forecasting?",
+    "url": "https://arxiv.org/pdf/2205.13504",
+    "ref": "方法说明 · p. 4",
+    "page": 4,
+    "project": "https://github.com/cure-lab/LTSF-Linear",
+    "map": "figures/paper.svg",
+    "source": "dlinear.py",
+    "digest": "33458266ef6830591e2bfa6a1dfe3c520340e4dbbc426d8818ae13005b731a81"
+  },
+  "config": {
+    "seq_len": 96,
+    "pred_len": 24,
+    "d_model": 7,
+    "enc_in": 7,
+    "c_out": 7,
+    "individual": false,
+    "moving_avg": 25,
+    "kernel_size": 25
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "630962fdcba30020608b8b09c20b829d64e990869f2b3a6edae80665b4edd975",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 9,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/dlinear/preprocessing",
+      "model": "dlinear",
+      "name": "Preprocessing",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        39,
+        54
+      ],
+      "code": "code/preprocessing.py",
+      "round": null,
+      "role": "趋势与季节分解",
+      "note": "两路输出均保留时间轴，换轴和时间外推归入编码器。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "ma",
+            "r"
+          ],
+          "native": {
+            "nodes": [
+              "trend",
+              "season"
+            ],
+            "source": "dlinear.py:35–40,61–63,140",
+            "steps": [
+              "输入 投影值 [2,96,7]",
+              "首尾各复制 12 步 → 长度 120",
+              "换轴 → AvgPool1d(25,1) → 换回",
+              "趋势为均值，季节为输入减趋势",
+              "输出 季节、趋势 各 [2,96,7]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "pre"
+            ],
+            "source": "preprocessing.py:19–23,33–36,47–54",
+            "steps": [
+              "输入 projected_x [2,96,7]",
+              "检查维数 → SeriesDecomposition",
+              "两端各填充 12 步，换轴后池化",
+              "25 步均值换回原轴 → 趋势",
+              "季节 = projected_x − 趋势",
+              "输出 s1、t1 各 [2,96,7]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "seasonal",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "trend",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "projected_x: Tensor，形状 [B, L, enc_in]；L 应等于模型 seq_len",
+        "(seasonal, trend)：二者形状均为 [B, L, enc_in]；seasonal = projected_x - trend"
+      ]
+    },
+    {
+      "id": "coarse/dlinear/embedding_tokenization",
+      "model": "dlinear",
+      "name": "EmbeddingTokenization",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        28
+      ],
+      "code": "code/embedding_tokenization.py",
+      "round": null,
+      "role": "逐时点输入投影",
+      "note": "投影在分解之前。输入和输出均为 7 维，权重仍会混合变量。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "proj"
+            ],
+            "source": "dlinear.py:97,137",
+            "steps": [
+              "输入 x [2,96,7]",
+              "各时点共用 input_proj",
+              "Linear 7 → 7，含偏置",
+              "输出 [2,96,7] → 分解"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "emb"
+            ],
+            "source": "embedding_tokenization.py:12–28",
+            "steps": [
+              "输入 x [2,96,7]",
+              "检查三维输入与末轴宽度",
+              "input_proj · Linear 7 → 7",
+              "输出 p1 [2,96,7] → pre"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "input_proj",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 2,
+          "total": 2
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x: Tensor，形状 [B, L, d_model]；attn_mask、tau、delta 可由接口接收但不参与计算",
+        "projected_x: Tensor，形状 [B, L, enc_in]"
+      ]
+    },
+    {
+      "id": "coarse/dlinear/encoder",
+      "model": "dlinear",
+      "name": "Encoder",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        78
+      ],
+      "code": "code/encoder.py",
+      "round": null,
+      "role": "双路线性外推",
+      "note": "两支使用不同权重，各自跨变量共享。逐槽位检查只对比两支合成后的预测。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "s",
+            "t"
+          ],
+          "native": {
+            "nodes": [
+              "s",
+              "t"
+            ],
+            "source": "dlinear.py:111–112,143–144,160–161",
+            "steps": [
+              "输入 季节、趋势 各 [2,96,7]",
+              "两路 permute(0,2,1) → [2,7,96]",
+              "季节走 Linear_Seasonal",
+              "趋势走 Linear_Trend",
+              "分别沿时间轴做 Linear 96 → 24",
+              "输出 两路预测 各 [2,7,24]"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "s",
+              "t"
+            ],
+            "source": "encoder.py:29–32,43–54,75–78",
+            "steps": [
+              "输入 s1、t1 各 [2,96,7]",
+              "检查双路同形、长度和通道数",
+              "换轴 → [2,7,96]",
+              "季节与趋势分别投影 96 → 24",
+              "输出 s2、t2 各 [2,7,24]"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "seasonal+trend_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 4,
+          "total": 4
+        }
+      },
+      "caveat": "与另一槽位共用最终输出",
+      "interface": [
+        "(seasonal, trend)：每个 Tensor 的形状均为 [B, L, enc_in]",
+        "(seasonal_output, trend_output)：每个 Tensor 的形状均为 [B, enc_in, pred_len]"
+      ]
+    },
+    {
+      "id": "coarse/dlinear/decoder",
+      "model": "dlinear",
+      "name": "Decoder",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "noop",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        12
+      ],
+      "code": "code/decoder.py",
+      "round": null,
+      "role": "双路透传",
+      "note": "原模型在线性外推后直接相加。拆解器为固定槽位保留两路透传。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "s",
+              "t",
+              "add"
+            ],
+            "source": "dlinear.py:160–164",
+            "steps": [
+              "输入 双路预测 各 [2,7,24]",
+              "此处没有独立解码层",
+              "原值直接送入相加操作",
+              "交接 两路各 [2,7,24]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec"
+            ],
+            "source": "decoder.py:11–12",
+            "steps": [
+              "输入 s2、t2 各 [2,7,24]",
+              "按原顺序返回两个张量",
+              "输出 s3、t3 各 [2,7,24]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              7,
+              24
+            ],
+            "got_shape": [
+              2,
+              7,
+              24
+            ],
+            "checkpoint": "noop_s",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          },
+          {
+            "expected_shape": [
+              2,
+              7,
+              24
+            ],
+            "got_shape": [
+              2,
+              7,
+              24
+            ],
+            "checkpoint": "noop_t",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "(seasonal_output, trend_output)：两个 Tensor，形状均为 [B, enc_in, pred_len]",
+        "(seasonal_output, trend_output)：与输入逐元素、逐引用透传，形状不变"
+      ]
+    },
+    {
+      "id": "coarse/dlinear/postprocessing",
+      "model": "dlinear",
+      "name": "Postprocessing",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        23
+      ],
+      "code": "code/postprocessing.py",
+      "round": null,
+      "role": "双路重构与换轴",
+      "note": "原模型额外返回空注意力占位。回装验收只对比预测张量。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "y"
+          ],
+          "native": {
+            "nodes": [
+              "add",
+              "out"
+            ],
+            "source": "dlinear.py:164–169",
+            "steps": [
+              "输入 双路预测 各 [2,7,24]",
+              "季节预测 + 趋势预测",
+              "permute(0,2,1) → 时间轴居中",
+              "输出 [2,24,7] 和 None"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "post",
+              "out"
+            ],
+            "source": "postprocessing.py:11–23",
+            "steps": [
+              "输入 s3、t3 各 [2,7,24]",
+              "检查同形与三维布局",
+              "逐元素相加 → permute(0,2,1)",
+              "输出 预测张量 [2,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "reconstruct",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": "与另一槽位共用最终输出",
+      "interface": [
+        "(seasonal_output, trend_output)：两个 Tensor，形状均为 [B, enc_in, pred_len]",
+        "output: Tensor，形状 [B, pred_len, enc_in]"
+      ]
+    }
+  ],
+  "files": {
+    "code/decoder.py": "d9967624a804eb4a22f454705138826a3a7c1b99cc03368e18ae603b8da91fb7",
+    "code/embedding_tokenization.py": "91997923e486c2320f47ec9477bf43126303659a94cf4e4d5127b889722c8183",
+    "code/encoder.py": "ba5fd57c4aba840d331162313890429fdc615e45295a835005048d626d4de459",
+    "code/postprocessing.py": "9e4e5dace9ce93d149ff282a6996842760726c8ceda0188ed932b5a7b1c317ae",
+    "code/preprocessing.py": "c7680508c33e2c6dfab1b1d8376534a22d4a9cddaa9a6eaa909ec8e8a96a97db",
+    "figures/decoder-A-assembled.svg": "614990c1d48e60db6e28b5e65f236cb9cc349a8194fcfe312f0467278d8a9b0c",
+    "figures/decoder-A-native.svg": "6f3135cf41afc05a55f76263b7a14b5febdd3db3b2c7646ca3aae28de6b0537c",
+    "figures/embedding_tokenization-A-assembled.svg": "b163700af2c3789966daa3fc9981a28bcfddf7cb594bce9a894bc8fc1234c54b",
+    "figures/embedding_tokenization-A-native.svg": "d78da42c47c6f2ce851393f7597adf1b1069721d54b2e75f8862ba6bda437af3",
+    "figures/encoder-A-assembled.svg": "561f5df6ad09753de37e06ca5e760a7282fd3694aec55eca227312c1aed42107",
+    "figures/encoder-A-native.svg": "e0275847c538793d59bc73d4b2d567830a818ad6779a22e597a070d9a6a4ad47",
+    "figures/forecast-assembled.svg": "f1e7299dca3c0a21ede9f2dbbaa93f619dbd1fa4a33c7ae0e2a0e1762900e293",
+    "figures/forecast-native.svg": "2f070ba6d2887e477aae4024397b60e20c92a51cc92be6d71c43c1d2a84c0466",
+    "figures/forecast-trace.svg": "4b2b77f826e76f748c39203ad6f6f23e5a6f0d70a36866460ff83648c353536f",
+    "figures/paper.svg": "8a423d9934cc0ced7e72151b5a77546a48dd6be034fdce4bbf23b8927ee5708d",
+    "figures/postprocessing-A-assembled.svg": "305dd5429e55be48f77fb33cbb18fbb495b64a7dcd6c7bf834db6baf0b2e0c65",
+    "figures/postprocessing-A-native.svg": "26bbdd7ee61540d52b0e552f5711f337a50437eac202af6a3d8fd8fc634eac3f",
+    "figures/preprocessing-A-assembled.svg": "bc50c0bcc53d868b0f4cf4156fdb16f2b586c972e9b662dc133f296defad5751",
+    "figures/preprocessing-A-native.svg": "afe24ef1522ad45832eba8c8a715f8d51970573dba8982529b4a4c437d0f4913"
+  },
+  "generator": {
+    "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": null,
+  "l2_spans": [
+    [
+      192,
+      196
+    ]
+  ],
+  "l2": {
+    "expected_shape": [
+      2,
+      24,
+      7
+    ],
+    "got_shape": [
+      2,
+      24,
+      7
+    ],
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": true,
+    "max_abs": 0.0,
+    "shape_ok": true
+  }
+}

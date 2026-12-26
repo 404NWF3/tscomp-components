@@ -1,0 +1,594 @@
+{
+  "schema_version": 1,
+  "batch": "coarse",
+  "model": "itransformer",
+  "name": "iTransformer",
+  "run": "itransformer_20261218_173104",
+  "paper": {
+    "title": "iTransformer: Inverted Transformers Are Effective for Time Series Forecasting",
+    "url": "https://arxiv.org/pdf/2310.06625",
+    "ref": "Fig. 4 · p. 4",
+    "page": 4,
+    "project": "https://github.com/thuml/iTransformer",
+    "map": "figures/paper.svg",
+    "source": "iTransformer.py",
+    "digest": "7fdc721d041b0f8f63be8fa794ecd68422fd958c7c8d449026320fd9f368788e"
+  },
+  "config": {
+    "task_name": "long_term_forecast",
+    "seq_len": 96,
+    "label_len": 48,
+    "pred_len": 24,
+    "enc_in": 7,
+    "dec_in": 7,
+    "c_out": 7,
+    "d_model": 64,
+    "n_heads": 4,
+    "e_layers": 2,
+    "d_layers": 1,
+    "d_ff": 128,
+    "moving_avg": 25,
+    "factor": 3,
+    "distil": true,
+    "dropout": 0.1,
+    "embed": "timeF",
+    "freq": "h",
+    "activation": "gelu",
+    "output_attention": false,
+    "num_class": 10,
+    "top_k": 3,
+    "num_kernels": 6,
+    "down_sampling_layers": 2,
+    "down_sampling_window": 2,
+    "down_sampling_method": "avg",
+    "channel_independence": 1,
+    "decomp_method": "moving_avg",
+    "use_norm": 1,
+    "p_hidden_dims": [
+      64,
+      64
+    ],
+    "p_hidden_layers": 2,
+    "seg_len": 12,
+    "win_size": 2
+  },
+  "verifier": "verify_coarse_two_layer.py",
+  "verifier_digest": "f739772b385544b2cbb5010a52a78b6591e78d26b7e9f29949a9adaab5b2dfdb",
+  "report": "04_two_layer_verify.json",
+  "report_digest": "efd3eb19c45f12a7c45b24ca43f9c354073d28ff17b167c0a84cc4fc11d6e880",
+  "graphs": {
+    "forecast": {
+      "trace": "figures/forecast-trace.svg",
+      "trace_nodes": 18,
+      "native": "figures/forecast-native.svg",
+      "assembled": "figures/forecast-assembled.svg"
+    }
+  },
+  "definitions": [
+    {
+      "id": "coarse/itransformer/preprocessing",
+      "model": "itransformer",
+      "name": "PreprocessingComponent",
+      "slots": [
+        "preprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        25
+      ],
+      "code": "code/components/preprocessing.py",
+      "round": null,
+      "role": "逐变量标准化",
+      "note": "统计量只覆盖 7 个原始变量。逐槽位验收检查能否恢复输入，未单独对比原模型的统计量。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "norm"
+            ],
+            "source": "iTransformer.py:50–57",
+            "steps": [
+              "输入 x_enc [2,96,7]",
+              "沿时间求均值并 detach",
+              "中心化 → √(总体方差 + 1e−5)",
+              "各变量除以自身标准差",
+              "保存统计量 [2,1,7] 和 N = 7",
+              "输出 标准化序列 [2,96,7]"
+            ],
+            "detail": "figures/preprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "pre"
+            ],
+            "source": "preprocessing.py:11–25",
+            "steps": [
+              "输入 x_enc [2,96,7]",
+              "检查三维输入，求均值并 detach",
+              "减均值 → 除以 √(总体方差 + 1e−5)",
+              "保存 means、stdev 各 [2,1,7]",
+              "输出字典含 x_enc [2,96,7]"
+            ],
+            "detail": "figures/preprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 2.384185791015625e-07,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              96,
+              7
+            ],
+            "got_shape": [
+              2,
+              96,
+              7
+            ],
+            "checkpoint": "norm_check",
+            "allclose": true,
+            "max_abs": 2.384185791015625e-07,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": "归一化可逆性",
+      "interface": [
+        "x_enc: Tensor [B, L, N]。仅 forecast、imputation、anomaly_detection 分支调用。",
+        "dict: x_enc: Tensor [B, L, N]，means: Tensor [B, 1, N]，stdev: Tensor [B, 1, N]。统计量沿计算图 detach。"
+      ]
+    },
+    {
+      "id": "coarse/itransformer/embedding_tokenization",
+      "model": "itransformer",
+      "name": "EmbeddingTokenizationComponent",
+      "slots": [
+        "embedding_tokenization"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        5,
+        49
+      ],
+      "code": "code/components/embedding_tokenization.py",
+      "round": null,
+      "role": "变量与时间标记嵌入",
+      "note": "合并后有 11 个词元，每个词元仍有 96 步历史。线性层作用于时间轴。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "inv",
+            "emb"
+          ],
+          "native": {
+            "nodes": [
+              "invert",
+              "proj"
+            ],
+            "source": "iTransformer.py:60 · Embed.py:129–143",
+            "steps": [
+              "输入 [2,96,7] 与标记 [2,96,4]",
+              "分别换轴 → [2,7,96] 和 [2,4,96]",
+              "沿词元轴拼接 → [2,11,96]",
+              "共享 Linear 96 → 64 → Dropout",
+              "输出 [2,11,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "emb"
+            ],
+            "source": "embedding_tokenization.py:17–49",
+            "steps": [
+              "输入 x_enc 与 x_mark_enc",
+              "两路 permute(0,2,1)，检查长度",
+              "变量在前，标记在后 → [2,11,96]",
+              "检查末轴为 96，投影到 64 维",
+              "输出 Dropout 后 [2,11,64]"
+            ],
+            "detail": "figures/embedding_tokenization-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              11,
+              64
+            ],
+            "got_shape": [
+              2,
+              11,
+              64
+            ],
+            "checkpoint": "inverted_emb",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 2,
+          "total": 2
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "x_enc: Tensor [B, L, N]；x_mark_enc: 可选 Tensor [B, L, M]。置换后 values 与 marks 在变量/token 通道维拼接，即 [B, N+M, L]。源码投影的输入宽度固定为 seq_len，因此必须满足 N+M=seq_len。",
+        "Tensor [B, N, d_model]，随后施加 Dropout。"
+      ]
+    },
+    {
+      "id": "coarse/itransformer/encoder",
+      "model": "itransformer",
+      "name": "EncoderComponent",
+      "slots": [
+        "encoder"
+      ],
+      "kind": "slot",
+      "evidence": "L1 通过",
+      "lines": [
+        94,
+        112
+      ],
+      "code": "code/components/encoder.py",
+      "round": null,
+      "role": "跨变量自注意力",
+      "note": "两层共享相同的结构。原版额外返回注意力列表，拆解版只返回最终归一化张量。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "变量编码层",
+          "layers": 2,
+          "task": "forecast",
+          "regions": [
+            "att",
+            "norm",
+            "ff",
+            "norm2"
+          ],
+          "native": {
+            "nodes": [
+              "enc",
+              "ln"
+            ],
+            "source": "iTransformer.py:24–36,61 · Transformer_EncDec.py:39–80",
+            "steps": [
+              "层输入 [2,11,64]",
+              "Q、K、V 同源，4 头各 16 维",
+              "11 个词元全注意力，无因果掩码",
+              "投影 → Dropout → 残差与 norm1",
+              "换轴 → 1×1 卷积 64 → 128",
+              "GELU、Dropout、卷积还原并换回",
+              "Dropout → 残差与 norm2",
+              "两层后 LayerNorm → [2,11,64]"
+            ],
+            "detail": "figures/encoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "enc"
+            ],
+            "source": "encoder.py:12–20,46–57,84–112",
+            "steps": [
+              "层输入 [2,11,64]",
+              "4 头投影，QKᵀ 除以 √16",
+              "softmax → Dropout → 加权 V",
+              "合并头，输出投影后加残差与归一化",
+              "1×1 卷积，通道 64 → 128 → 64",
+              "含 GELU 与 Dropout，换回词元轴",
+              "第二次残差与归一化",
+              "两层后 norm 输出 [2,11,64]"
+            ],
+            "detail": "figures/encoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              11,
+              64
+            ],
+            "got_shape": [
+              2,
+              11,
+              64
+            ],
+            "checkpoint": "enc_out",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 34,
+          "total": 34
+        }
+      },
+      "caveat": null,
+      "interface": [
+        "encoded: Tensor [B, N, d_model]；不接收或生成 attn_mask，采用非因果双向全注意力。",
+        "Tensor [B, N, d_model]，为全部 e_layers 堆叠后末端 LayerNorm 的结果。"
+      ]
+    },
+    {
+      "id": "coarse/itransformer/decoder",
+      "model": "itransformer",
+      "name": "DecoderNoOpComponent",
+      "slots": [
+        "decoder"
+      ],
+      "kind": "noop",
+      "evidence": "L1 通过",
+      "lines": [
+        4,
+        16
+      ],
+      "code": "code/components/decoder.py",
+      "round": null,
+      "role": "编码结果透传",
+      "note": "预测投影归入后处理。装配脚本显式调用透传组件，时间标记词元仍在其中。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [],
+          "native": {
+            "nodes": [
+              "ln",
+              "head"
+            ],
+            "source": "iTransformer.py:61–63",
+            "steps": [
+              "输入 编码结果 [2,11,64]",
+              "没有解码层或交叉注意力",
+              "直接交给预测投影",
+              "交接 [2,11,64]"
+            ],
+            "detail": "figures/decoder-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "dec"
+            ],
+            "source": "decoder.py:15–16",
+            "steps": [
+              "输入 编码结果 [2,11,64]",
+              "return x · 不删除时间标记",
+              "输出 [2,11,64]"
+            ],
+            "detail": "figures/decoder-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": true,
+        "max_abs": 0.0,
+        "shape_ok": true,
+        "verdict": "PASS",
+        "note": "",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              11,
+              64
+            ],
+            "got_shape": [
+              2,
+              11,
+              64
+            ],
+            "checkpoint": "noop",
+            "allclose": true,
+            "max_abs": 0.0,
+            "shape_ok": true
+          }
+        ]
+      },
+      "caveat": null,
+      "interface": [
+        "可接收任意 Tensor x；其 forward 是精确恒等透传。实际 iTransformer 前向中没有独立 decoder 输入，x_dec 和 x_mark_dec 均未使用。",
+        "与输入完全相同的 Tensor；正常装配时该组件被显式旁路，不对编码结果增加操作。"
+      ]
+    },
+    {
+      "id": "coarse/itransformer/postprocessing",
+      "model": "itransformer",
+      "name": "PostprocessingComponent",
+      "slots": [
+        "postprocessing"
+      ],
+      "kind": "slot",
+      "evidence": "L1 失败",
+      "lines": [
+        6,
+        83
+      ],
+      "code": "code/components/postprocessing.py",
+      "round": null,
+      "role": "预测投影与变量裁剪",
+      "note": "拆解版用 11 个词元代替 7 个变量。逐槽位检查在反标准化前报错，脚本随后只运行了加外置裁剪的回装。",
+      "sites": [
+        {
+          "id": "A",
+          "label": "预测路径",
+          "layers": 1,
+          "task": "forecast",
+          "regions": [
+            "y"
+          ],
+          "native": {
+            "nodes": [
+              "head",
+              "cut",
+              "inv",
+              "out"
+            ],
+            "source": "iTransformer.py:57–67,121–122",
+            "steps": [
+              "输入 [2,11,64]，原始 N = 7",
+              "逐词元投影 64 → 24",
+              "换轴 → [2,24,11]",
+              "取前 N 个变量 → [2,24,7]",
+              "乘标准差再加均值，截取末 24 步",
+              "输出 [2,24,7]"
+            ],
+            "detail": "figures/postprocessing-A-native.svg"
+          },
+          "assembled": {
+            "nodes": [
+              "head",
+              "cut",
+              "error"
+            ],
+            "source": "postprocessing.py:40–60,75–83",
+            "steps": [
+              "输入 [2,11,64]，统计量 [2,1,7]",
+              "Linear 64 → 24，换轴",
+              "取 encoded.shape[1] = 11",
+              "前 11 列仍为 [2,24,11]",
+              "变量数与统计量宽度不符",
+              "无预测输出 · ValueError"
+            ],
+            "detail": "figures/postprocessing-A-assembled.svg"
+          }
+        }
+      ],
+      "l1": {
+        "allclose": false,
+        "max_abs": null,
+        "error": "ValueError: The output variate dimension must match means/stdev: output=11, means=7, stdev=7",
+        "shape_ok": false,
+        "failure_category": "接口契约偏差",
+        "verdict": "FAIL",
+        "note": "未在 postprocessing 内裁剪 [:, :, :N] 时间特征 token；补齐 [:N] 适配后 max|Δ|=3.58e-07",
+        "checks": [
+          {
+            "expected_shape": [
+              2,
+              24,
+              7
+            ],
+            "got_shape": [
+              2,
+              24,
+              7
+            ],
+            "checkpoint": "proj+denorm_with_[:N]_adapter",
+            "allclose": true,
+            "max_abs": 3.5762786865234375e-07,
+            "shape_ok": true
+          }
+        ],
+        "weights": {
+          "mapped": 2,
+          "total": 2
+        }
+      },
+      "caveat": "适配结果另列",
+      "interface": [
+        "encoded: Tensor [B, N, d_model]；非分类分支额外接收 means/stdev: Tensor [B, 1, N]；分类分支不需要统计量。",
+        "long_term_forecast/short_term_forecast: Tensor [B, pred_len, N]；imputation: Tensor [B, L, N]；anomaly_detection: Tensor [B, L, N]；classification: Tensor [B, num_class]。"
+      ]
+    }
+  ],
+  "files": {
+    "code/components/decoder.py": "32a8ffbbfc1e67969d6cc1de07b5343a036fd688be6f20b1034ad9101c0bbf86",
+    "code/components/embedding_tokenization.py": "2a6f0efeadb9e29ea802b0381eb61ea79d7b1ebc63eeeadca48af3ef3e14684b",
+    "code/components/encoder.py": "9a6a2741b50af17387d29ec70243774782e16117f43c4403ba36f6733632591e",
+    "code/components/postprocessing.py": "4a69df01a2cad3022c02675148c74e6ec6686c49ebbdb96f475f6d62e740d8dd",
+    "code/components/preprocessing.py": "d39e18f4f89797f4acf4ffde63ef1931787d4f349091b2f7e8b305d0a051c9f3",
+    "figures/decoder-A-assembled.svg": "0971d150b6402f371f7f03709f781b0a02ec1d7835eab17eecc69a004fcb1496",
+    "figures/decoder-A-native.svg": "8d789115ac3f104e38f98d472b556bdc44b1bba329e3e80819bd07d2f553a1a8",
+    "figures/embedding_tokenization-A-assembled.svg": "de6005049e5336d0c52d104cb97bd6bae6cdad6e821504d004fa0b9261dfe10c",
+    "figures/embedding_tokenization-A-native.svg": "777819d12918fa00052bfacca597bb5b099bb59b2af88bcc851d73e0a4841cf2",
+    "figures/encoder-A-assembled.svg": "fa4102961302d5738a5fdee3841b0983361c5e0887b8bed3aedb1ea131d67709",
+    "figures/encoder-A-native.svg": "a7458deb8d1a08f7e2d46f8523521003d42cffbfad600baf8d9ce2f58b264e1f",
+    "figures/forecast-assembled.svg": "75eaf9e82b328f67fb67540c120780b1bdd29bb1315a2e69e98aaa8d31c41437",
+    "figures/forecast-native.svg": "031749e5d1af29004fdbe43924e3ced6e75a8b12192691a9035d61a117eae677",
+    "figures/forecast-trace.svg": "fdd7f154aa9c1d989409d4c5728e9b8ec4eb415f816d88c2c6f78fa365013f9d",
+    "figures/paper.svg": "0ea4adb30d0ae5a1a92f18f499794165aaba1e8c56897569997286819208fcc6",
+    "figures/postprocessing-A-assembled.svg": "2c8de433b3d3aae230b7c91f0b4d5baab7413e1c964e7843ec94d14cd72c0fa8",
+    "figures/postprocessing-A-native.svg": "4edb3ff9dae645bf6706a45bca6a3b70fa096be7def83ab6420a1a64ea1fb1c8",
+    "figures/preprocessing-A-assembled.svg": "b5ce23f69644ba4b77ef89edbc2bcda572841a5a1bb24772cf754c96595ae6e0",
+    "figures/preprocessing-A-native.svg": "493221d7f096e773bd50fda52e067de0dda9155de537c30c04475e4a095eec27"
+  },
+  "generator": {
+    "recipes_b.py": "2837847b8adc213823315c27bad5d28f2344ecedbe5f0257742b215dd4fb65d9",
+    "papers.py": "6b2402c76e6d58f49a3ec0afcfc221e647756b50b986cd44a345301dbc54d0e5",
+    "layout.cjs": "61a0d19450c83debc8992899859cdfd64ae8426b7181e2f154efa341ce379643",
+    "draw.py": "3506403ccf7469e1c34024ee3f4ce35fa928250f88cdb12256517b0d354385b4",
+    "export.py": "d337d123257a782b5c2ee7c067a74828deefa0ba4612b1ac817c6b63ae0b381b"
+  },
+  "nn_viz": {
+    "__init__.py": "df477fc06257700c3aac221f2396c641e50edcb6d6aee8802681e354b4f05385",
+    "__main__.py": "2fd42624bb506958ce3efc029fd13aea40fd44e2be6f36f0dba07c6eaefd7c4c",
+    "components.py": "71e20b60ee6b3adfac47ebc189c6c3126aa1224faf3910bb3423d83a59404c9b",
+    "layout.py": "e2b6c6e8635367f215798d04013ff9bdeab523e273c3d44721e4aefa76cfc306",
+    "paper_primitives.py": "d7f560cfc90e7c2388554feec1c77f48fe92c683fbeab6f777d428d64710a301",
+    "paper_renderer.py": "50b346ca7dfec9ef2cba6c387630653b2cf9dcadc03f7f3cb8a26df6fd6d0b19",
+    "parser.py": "1145bcdc3f733a14d00e5dcc1c0c95d2679d87f7b6137cb35930d26c7b915634",
+    "renderer.py": "9cdcae832d59c716ba77b0190d85dc5b9b726b7370c4c24a472d989853932f13",
+    "schema.py": "3b83f6a55eb0a4ed160348aa2d046a637e363623c74d41dfa384b6e5ebc0053f",
+    "tscomp_models.py": "7d89bec2b6a548fc9da35b0847e743a1349b367145e1b7e82c26b635cdd1674b",
+    "web_app.py": "3de14e1611ff0ce9976310fe14671b12db51e6e50e55db94b654788ceedbf97d"
+  },
+  "wrapper": null,
+  "l2_spans": [
+    [
+      484,
+      486
+    ],
+    [
+      495,
+      498
+    ]
+  ],
+  "l2": {
+    "checkpoint": "end_to_end_reassembly",
+    "allclose": false,
+    "max_abs": null,
+    "error": "ValueError: The output variate dimension must match means/stdev: output=11, means=7, stdev=7",
+    "shape_ok": false,
+    "failure_category": "接口契约偏差",
+    "with_adapter_max_abs": 3.5762786865234375e-07,
+    "with_adapter_allclose": true
+  }
+}
