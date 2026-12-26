@@ -1,0 +1,150 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = file=>JSON.parse(fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
+
+// Run the same interaction checks against the local build and the Pages origin.
+module.exports=async function testTier(page,base,index){
+  const {mechanisms}=read('tier2/pool.json');
+  await page.goto(base+'#pool');
+  await page.waitForSelector('.tierTable');
+  assert.equal(await page.locator('tr[data-row]').count(),43);
+  assert.equal(await page.locator('tr [data-origin]').count(),91);
+  await page.check('#shared');
+  assert.equal(await page.locator('tr[data-row]').count(),17);
+  await page.uncheck('#shared');
+  const link='[data-row="embedding_tokenization/linear_time"]';
+  await page.locator(link+' [data-origin=patchtst]').click();
+  const ready=async(key,n)=>page.locator('main[data-origin="'+key+'"][data-number="'+n+'"]').waitFor();
+  await ready('patchtst',1);
+  await page.click('[data-lens=native]');
+  await page.click('[data-source=dlinear]');
+  await ready('dlinear',1);
+  assert.equal(await page.getAttribute('[data-lens][aria-pressed=true]','data-lens'),'native');
+  const share=page.url();
+  await page.reload();await ready('dlinear',1);
+  assert.equal(page.url(),share);
+  await page.click('[data-return-tier]');
+  await page.click('[data-paper-filter=patchtst]');
+  await page.click(link+' .defLink');await ready('patchtst',1);
+  await page.click('[data-return-tier]');
+  await page.waitForSelector('.tierTable');
+  assert.equal(await page.inputValue('#model'),'patchtst');
+  await page.click('[data-clear-tier]');
+  await page.fill('#q','PatchTST');
+  await page.click(link+' .defLink');await ready('patchtst',1);
+  await page.click('[data-source=dlinear]');await ready('dlinear',1);
+  await page.click('.modelTreeLink');
+  await page.waitForSelector('[data-group=dlinear] .leaf');
+  assert.equal(await page.locator('.branch').count(),1);
+  assert.equal(await page.locator('.branch .leaf').count(),6);
+  await page.fill('#q','#05');
+  await page.reload();
+  await page.waitForSelector('.leaf[data-origin=dlinear][data-binding="5"]');
+  assert.equal(await page.locator('.branch .leaf').count(),1);
+  await page.goto(base+'#pool');
+  await page.waitForSelector('.tierTable');
+  await page.click('[data-display=tree]');
+  const links=await page.locator('.branch .leaf').evaluateAll(ns=>ns.map(n=>[n.dataset.binding,n.dataset.origin,n.href]));
+  assert.equal(links.length,91);
+  const seen=new Set();
+  for(const [id,model,href] of links){
+    const uri=new URL(href).hash, query=new URLSearchParams(uri.split('?')[1]);
+    assert.equal(uri.split('?')[0],'#mechanism/'+id);
+    assert.equal(query.get('from'),model);
+    assert(mechanisms.find(g=>g.id===id).origins.some(o=>o.model===model));
+    seen.add(id+'@'+model);
+  }
+  assert.equal(seen.size,91);
+  const leaf='[data-group=dlinear] .leaf[data-binding="embedding_tokenization/linear_time"]';
+  await page.locator('[data-group=dlinear]').evaluate(el=>el.open=true);
+  await page.click(leaf);await ready('dlinear',1);
+  await page.click('[data-return-tier]');
+  await page.click('[data-collection=files]');
+  const files=await page.locator('.branch .leaf').evaluateAll(ns=>ns.map(n=>[n.dataset.origin,Number(n.dataset.binding),n.href]));
+  assert.equal(files.length,123);
+  assert.equal(new Set(files.map(([m,n])=>m+'/'+n)).size,123);
+
+  const manifests={},references={};
+  for(const m of new Set(files.map(f=>f[0]))){
+    manifests[m]=read('tier2/'+m+'/manifest.json').rows;
+    const old=read('components/coarse/'+m+'/manifest.json');
+    references[m]={title:old.paper.title,png:old.paper.image_digest.slice(0,16),
+      sites:Object.fromEntries(old.definitions.map(r=>[r.slots[0],r.sites.map(s=>({id:s.id,steps:s.native.steps}))]))};
+  }
+  // Follow the actual links and inspect what the DOM chose, independently
+  // of the app's own resolution functions or its in-memory model cache.
+  const results=await page.evaluate(async ({files,manifests,references,mechanisms})=>{
+    const one=s=>document.querySelector(s), many=s=>[...document.querySelectorAll(s)];
+    const same=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error(location.hash+' '+JSON.stringify(a)+' != '+JSON.stringify(b))};
+    const wait=async(m,n)=>{
+      for(let i=0;i<600;i++){
+        if(one('main[data-origin="'+m+'"][data-number="'+n+'"]'))return;
+        await new Promise(r=>setTimeout(r,20));
+      }
+      throw Error('missing rendered detail '+location.hash);
+    };
+    const picked=id=>many('#'+id+' .chosen').map(x=>x.dataset.nodeId).sort();
+    const steps=()=>many('#focus [data-step]').map(el=>el.textContent);
+    const check=(m,n)=>{
+      const r=manifests[m][n-1],paper=references[m];
+      same(one('.paper-title').textContent,paper.title);
+      same(one('#paper image').getAttribute('href').includes(paper.png),true);
+      same(one('[data-source][aria-current=true]').dataset.source,m);
+      same(one('.choice code').textContent,r.name);
+      same(one('.fileLink').href.includes('/tier2/'+m+'/code/'+r.file+'#'),true);
+      same(picked('paper'),r.native.regions.slice().sort());
+      one('[data-lens=assembled]').click();
+      same(picked('model'),r.nodes.slice().sort());
+      same(steps(),r.steps);
+      same(one('#ref a').href.includes('/tier2/'+m+'/code/'+r.file+'#'),true);
+      one('[data-lens=native]').click();
+      for(const site of r.native.sites){
+        if(r.native.sites.length>1)one('[data-position="'+site+'"]').click();
+        const lens=paper.sites[r.native.slot].find(s=>s.id===site);
+        same(steps(),lens.steps);
+        same(many('#focus .landmark').map(e=>Number(e.dataset.step)),r.native.steps);
+        const chosen=picked('model');
+        same(chosen.length>0&&chosen.every(id=>r.native.nodes.includes(id)),true);
+      }
+      same(document.documentElement.scrollWidth<=innerWidth+1,true);
+    };
+    let choices=0,origins=0;
+    for(const [m,n,url] of files){
+      location.hash=new URL(url).hash;
+      await wait(m,n);check(m,n);
+    }
+    for(const g of mechanisms){
+      const first=g.origins[0];
+      location.hash='#mechanism/'+g.id+'?from='+first.model+'&sub='+first.numbers[0];
+      for(let i=0;i<500&&!one('main[data-ready="mechanism/'+g.id+'"][data-origin="'+first.model+'"]');i++)
+        await new Promise(r=>setTimeout(r,15));
+      same(many('[data-source]').map(el=>el.dataset.source),g.origins.map(o=>o.model));
+      for(const o of g.origins){
+        one('[data-source="'+o.model+'"]').click();
+        await wait(o.model,o.numbers[0]);
+        origins++;
+        same(many('[data-local]').map(el=>Number(el.dataset.local)),o.numbers);
+        for(const n of o.numbers){
+          one('[data-local="'+n+'"]').click();
+          await wait(o.model,n);
+          check(o.model,n);choices++;
+        }
+      }
+    }
+    return {files:files.length,origins,choices};
+  },{files,manifests,references,mechanisms});
+  assert.deepEqual(results,{files:123,origins:91,choices:119});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base+'#mechanism/embedding_tokenization/timestamp_embed?from=patchtst');
+  await ready('patchtst',6);
+  await page.click('[data-source=informer]');
+  await ready('informer',4);
+  await page.click('[data-local="8"]');
+  await ready('informer',8);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  await page.click('[data-zoom="model"]');await page.click('[data-dismiss]');
+  await page.setViewportSize({width:1440,height:950});
+  console.log('Tier 2 source selection, both diagram modes, code links, reload, filters and mobile passed.',results);
+};

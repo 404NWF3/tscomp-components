@@ -1,0 +1,699 @@
+{
+  "model": "autoformer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "移动平均分解",
+      "name": "MovingAverageSeriesDecomposition",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_ma_decomp.py",
+      "lines": [
+        5,
+        16
+      ],
+      "alias": "ma_decomp",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "avg"
+        ],
+        "steps": [
+          3,
+          4
+        ],
+        "regions": [
+          "init"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入 x [B,L,C]",
+        "首尾各复制 ⌊(k−1)/2⌋ 步",
+        "换轴池化，窗口 k，步长 1",
+        "换回得趋势 m，季节项 x − m",
+        "输出季节、趋势各 [B,L,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "解码初值补齐",
+      "name": "DecoderPlaceholderCompletion",
+      "slot": "preprocessing",
+      "file": "sub_02_pre_seg_padding_mean_repeat.py",
+      "lines": [
+        5,
+        23
+      ],
+      "alias": "seg_padding + mean_repeat",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "trend",
+          "season"
+        ],
+        "steps": [
+          1,
+          2,
+          5,
+          6
+        ],
+        "regions": [
+          "init"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "季节、趋势、x_enc 与 x_dec",
+        "趋势末段拼接 P 步历史均值",
+        "季节末段拼接 P 步零值",
+        "零值批量和通道取自 x_dec",
+        "输出季节初值、趋势初值",
+        "另返回均值序列 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "无位置数值卷积",
+      "name": "CircularConvValueEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_conv_wo_pos.py",
+      "lines": [
+        6,
+        82
+      ],
+      "alias": "conv_wo_pos",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s03",
+        "s03b"
+      ],
+      "steps": [
+        "输入 [B,L,C] 与流标识",
+        "按编码或解码端选择卷积",
+        "换轴后做宽 3 的环形卷积",
+        "换回时间轴，不加位置表",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "时间嵌入与随机失活",
+      "name": "TemporalMarkEmbeddingWithDropout",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_timestamp_embed.py",
+      "lines": [
+        63,
+        120
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          1,
+          3,
+          5
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s04",
+        "s04b"
+      ],
+      "steps": [
+        "所选流的数值与可选时间标记",
+        "timeF 用线性投影",
+        "否则将日历字段嵌入相加",
+        "与数值相加，无标记则跳过",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "编码自相关",
+      "name": "EncoderAutoCorrelationLayer",
+      "slot": "encoder",
+      "file": "sub_05_enc_autocorr.py",
+      "lines": [
+        120,
+        148
+      ],
+      "alias": "autocorr",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "ac"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "输入 [B,L,D] 与层号",
+        "同源投影 Q K V 为 H 个头",
+        "K、V 补零或截到查询长度 L",
+        "rFFT(Q) × 共轭 rFFT(K)",
+        "irFFT 得相关，平均头与通道",
+        "选 ⌊factor · ln L⌋ 个时延",
+        "训练批内共享，推理逐样本选取",
+        "Softmax 加权移位后的 V",
+        "拼接所有头并线性投影",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "编码渐进分解",
+      "name": "EncoderProgressiveDecompositionBlock",
+      "slot": "encoder",
+      "file": "sub_06_enc_progressive_decomp_enc.py",
+      "lines": [
+        50,
+        71
+      ],
+      "alias": "progressive_decomp_enc",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "eres"
+        ],
+        "steps": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "regions": [
+          "ed1",
+          "ef",
+          "ed2"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "输入 x、相关层输出与层号",
+        "x 加上 Dropout 后的相关输出",
+        "移动平均分解，保留季节项",
+        "换轴，1×1 卷积、激活、Dropout",
+        "第二次卷积，换回并 Dropout",
+        "残差相加后再次分解",
+        "输出季节项 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "季节项归一化",
+      "name": "EncoderSeasonalLayerNorm",
+      "slot": "encoder",
+      "file": "sub_07_enc_custom_layernorm.py",
+      "lines": [
+        5,
+        28
+      ],
+      "alias": "seasonal_layernorm",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "memory"
+        ],
+        "steps": [
+          10
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "末维 LayerNorm",
+        "沿时间轴求均值并复制 L 步",
+        "从归一化结果中减去该均值",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "解码自相关",
+      "name": "DecoderSelfAutoCorrelationLayer",
+      "slot": "decoder",
+      "file": "sub_08_dec_autocorr_self.py",
+      "lines": [
+        101,
+        123
+      ],
+      "alias": "autocorr",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "dec"
+        ],
+        "steps": [
+          3
+        ],
+        "regions": [
+          "self"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "输入 [B,L,D] 与层号",
+        "同源投影 Q K V 为 H 个头",
+        "K、V 补零或截到查询长度 L",
+        "rFFT(Q) × 共轭 rFFT(K)",
+        "irFFT 得相关，平均头与通道",
+        "选 ⌊factor · ln L⌋ 个时延",
+        "训练批内共享，推理逐样本选取",
+        "Softmax 加权移位后的 V",
+        "拼接所有头并线性投影",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "解码交叉相关",
+      "name": "DecoderCrossAutoCorrelationLayer",
+      "slot": "decoder",
+      "file": "sub_09_dec_autocorr_cross.py",
+      "lines": [
+        97,
+        119
+      ],
+      "alias": "autocorr_cross",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "dec"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "cross"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "解码查询与编码记忆，按层选择",
+        "查询投影 Q，记忆投影 K、V",
+        "K、V 补零或截到查询长度 L",
+        "rFFT(Q) × 共轭 rFFT(K)",
+        "irFFT 得相关，平均头与通道",
+        "选 ⌊factor · ln L⌋ 个时延",
+        "训练批内共享，推理逐样本选取",
+        "Softmax 加权移位后的 V",
+        "拼接所有头并线性投影",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "解码渐进分解",
+      "name": "DecoderProgressiveDecompositionBlock",
+      "slot": "decoder",
+      "file": "sub_10_dec_progressive_decomp_dec.py",
+      "lines": [
+        83,
+        128
+      ],
+      "alias": "prog_decomp_dec",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "dres",
+          "acc"
+        ],
+        "steps": [
+          4,
+          7,
+          8,
+          9,
+          10
+        ],
+        "regions": [
+          "dd1",
+          "dd2",
+          "df",
+          "dd3",
+          "trend"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10",
+        "s10b"
+      ],
+      "steps": [
+        "输入 x、相关输出、层号及模式",
+        "self 将相关输出失活后加回 x",
+        "分解得到季节项和趋势 t₁",
+        "cross 另接收 t₁，残差分解得 t₂",
+        "双卷积前馈、残差分解得 t₃",
+        "合并趋势 t₁ + t₂ + t₃",
+        "输出更新后的季节项和趋势",
+        "两路均为 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "趋势卷积投影",
+      "name": "TrendChannelwiseTemporalProjection",
+      "slot": "postprocessing",
+      "file": "sub_11_post_channel_indep_head.py",
+      "lines": [
+        5,
+        34
+      ],
+      "alias": "channel_indep_head",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "acc"
+        ],
+        "steps": [
+          10
+        ],
+        "regions": [
+          "trend"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "趋势增量 [B,L,D] 与层号",
+        "换轴到 [B,D,L]",
+        "宽 3 环形卷积 D → 输出通道",
+        "换回并输出 [B,L,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "季节归一化投影",
+      "name": "SeasonalNormalizationLinearHead",
+      "slot": "postprocessing",
+      "file": "sub_12_post_linear_head.py",
+      "lines": [
+        5,
+        37
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          11
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "季节项 [B,L,D]",
+        "末维 LayerNorm",
+        "求时间均值并复制 L 步",
+        "从归一化结果中减去均值",
+        "线性映射 D → 输出通道",
+        "输出 [B,L,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 13,
+      "title": "双路重构与截取",
+      "name": "DualBranchForecastReconstruction",
+      "slot": "postprocessing",
+      "file": "sub_13_post_dual_branch_recon.py",
+      "lines": [
+        5,
+        12
+      ],
+      "alias": "dual_branch_recon",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "sum",
+          "out"
+        ],
+        "steps": [
+          1,
+          3
+        ],
+        "regions": [
+          "pred"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s13"
+      ],
+      "steps": [
+        "输入季节预测和趋势预测",
+        "两路逐元素相加",
+        "取时间轴末 P 步",
+        "输出预测 [B,P,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "92850c08c760b0299801badccea19cd8d23663b0e3f5ebc2b48a3f2330256091",
+    "code/sub_01_pre_ma_decomp.py": "d9c4196c72c7fcc91ed712bd39659478a1ec13a4407734857fc9a379af104fae",
+    "code/sub_02_pre_seg_padding_mean_repeat.py": "90fb6d6072da2463812f1eea0b7e5c6d307696bca94d335c1e2553e3e793388e",
+    "code/sub_03_emb_conv_wo_pos.py": "162926ab664fa961f86638882c8bc1afefce3838eb55412abb17d9722683c12b",
+    "code/sub_04_emb_timestamp_embed.py": "51063abc61feac7458f2d10383ee5b8a74fdfb0c752c7deb847a3ac8825876be",
+    "code/sub_05_enc_autocorr.py": "77bfc64197c27cff62a8033313c85f5707eadcebae0f71ad4f811e36b2ef3e24",
+    "code/sub_06_enc_progressive_decomp_enc.py": "ad060ef2e127f1d99b79f79e82a8b365723824777933a7d5e1aa404100c548d6",
+    "code/sub_07_enc_custom_layernorm.py": "ebf88eafdfef39db6954696c7d764121fcce83f02c619b577aaeaa3dadbda837",
+    "code/sub_08_dec_autocorr_self.py": "53e0de48030e2f1903215919fe43bb0fba53b4c5ddfe02b0addec3dbec06ef3f",
+    "code/sub_09_dec_autocorr_cross.py": "71021f02a8f8ee1c72b801b8ad21fa12878733b9216714ea64db29662b51dcc3",
+    "code/sub_10_dec_progressive_decomp_dec.py": "c11d2508117213f62b0e8428fc6428bbbf632e6e5b5982d09d08c3f9dbbb1d23",
+    "code/sub_11_post_channel_indep_head.py": "ac85b55942f9944239422e4ded3c2e2e617b5a2b7941beeb01cb312a2c9333f7",
+    "code/sub_12_post_linear_head.py": "b7f5edc758702e27dbf735bce0cae0c5d4a92404cacd920f64b621f298869949",
+    "code/sub_13_post_dual_branch_recon.py": "f69eb97357b283b7409d4b78ed441a0dc19c43d57a295a6a880ff539f851c47c",
+    "figures/assembled.svg": "98c87c2c618ec02edeb65d1c2120760624716b0e1dea4fe85a98873eda7edf20",
+    "figures/s01.svg": "6fbe3f10094d42c62a56f3ff4f1b11a2055b8afb6ba8dd7ad1eacb8677d1ed82",
+    "figures/s02.svg": "26fa4a9cbb3e57f8968b7dfcd04d725e044adc22d1cdd0cc85aecb8130e4b9b4",
+    "figures/s03.svg": "53e62b0af1742b5b87649d9640eeb5006467b8af55da8f34305fe526f29b2c5a",
+    "figures/s04.svg": "3454e4634f72138f165ace909ea2a2544b2fe699ba665bff225f50a9627f88f8",
+    "figures/s05.svg": "8839a74d263533cc2eb3d775e48eb598a628c5d86c1f17b113ad4b89997a4da0",
+    "figures/s06.svg": "b6b9845f3615984582f70db4c39cd6fa41ed7ca8b434157c113cee3812528e43",
+    "figures/s07.svg": "8fd6e2816d07925fedb9d720980bcb6b77fef5a0518eed762e459289da43ed49",
+    "figures/s08.svg": "5a03f541adaf5107a3e88beb72918b2cb26fd77217fb3d807bd709ef649e407b",
+    "figures/s09.svg": "c8475c57466df0497b992215491e74e58ab9d84e57f955bc09a6e0fcfa64f3a1",
+    "figures/s10.svg": "f5b8375133cb84ebb5a3e2e9943ef92e75a928da3439ff2957883ec396f44a82",
+    "figures/s11.svg": "56167c9c153e850ef203dd9a94ba7f6aed223b8e6cd716ec75e03d7859222ba0",
+    "figures/s12.svg": "b8a3ea1f4111efff2340bfec24998101aa753f1c47a693416503796e80b3f787",
+    "figures/s13.svg": "ce901d563533f380ad2f7c64bd64b6ee89ffb18846a7091ad3ba96208f9fad3c"
+  },
+  "plan_digest": "393e8e1a1b3a700ee33623d2162ab334e535fe4083d28a70450f8b2530d83dac",
+  "verify_digest": "74f85b72c31c18a666092b72b880e0c345ce0355c18be6d06b54a550617295f7"
+}

@@ -1,0 +1,817 @@
+{
+  "model": "nonstationary_transformer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "实例标准化",
+      "name": "InstanceNormalization",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_instance_norm.py",
+      "lines": [
+        5,
+        21
+      ],
+      "alias": "instance_norm",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "stats",
+          "norm"
+        ],
+        "steps": [
+          2,
+          3
+        ],
+        "regions": [
+          "stat",
+          "norm"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入 [B,L,C]",
+        "时间均值和标准差均断开梯度",
+        "减均值，除以 √(总体方差 + 10⁻⁵)",
+        "输出同形序列和统计量字典"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "非平稳因子学习",
+      "name": "DestationaryFactorLearner",
+      "slot": "preprocessing",
+      "file": "sub_02_pre_destationary_factor_learner.py",
+      "lines": [
+        34,
+        94
+      ],
+      "alias": "destationary_factor_learner",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "raw",
+          "factors"
+        ],
+        "steps": [
+          4,
+          5,
+          6
+        ],
+        "regions": [
+          "project"
+        ],
+        "note": "原版在指数运算前限制上界。拆解版直接计算指数。一次回装通过不代表极端输入下都一致。"
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "原始输入 [B,L,C] 与统计量",
+        "两路卷积均把时间当作通道 L → 1",
+        "拼标准差，展平后经 MLP 取指数",
+        "另一路拼均值，展平后经 MLP",
+        "返回 τ [B,1] 和 δ [B,L]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "跨通道卷积嵌入",
+      "name": "ChannelDependentTokenProjection",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_channel_dependent.py",
+      "lines": [
+        28,
+        64
+      ],
+      "alias": "channel_dependent",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s03",
+        "s03b"
+      ],
+      "steps": [
+        "输入 [B,L,C] 与端别",
+        "按编码或解码端选权重，换轴",
+        "宽 3 环形卷积 C → D",
+        "换回并输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "分支时间嵌入",
+      "name": "TimestampEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_timestamp_embed.py",
+      "lines": [
+        73,
+        129
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          3
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s04",
+        "s04b"
+      ],
+      "steps": [
+        "时间标记与编码或解码端别",
+        "timeF 用线性投影",
+        "否则将日历字段嵌入相加",
+        "字典 temporal 为嵌入或 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "分支位置查表",
+      "name": "PositionalEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_05_emb_positional_embed.py",
+      "lines": [
+        24,
+        53
+      ],
+      "alias": "positional_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s05",
+        "s05b"
+      ],
+      "steps": [
+        "序列长度 L 与端别",
+        "取对应端正弦余弦表前 L 行",
+        "输出 [1,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "嵌入融合与失活",
+      "name": "EmbeddingComposition",
+      "slot": "embedding_tokenization",
+      "file": "sub_06_emb_conv_pos.py",
+      "lines": [
+        5,
+        18
+      ],
+      "alias": "conv_pos",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A",
+          "B"
+        ],
+        "nodes": [
+          "ee",
+          "de"
+        ],
+        "steps": [
+          3,
+          4,
+          5
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s06",
+        "s06b"
+      ],
+      "steps": [
+        "数值、位置和可选时间嵌入",
+        "叠加数值与位置，有时间项则加入",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "非平稳编码注意力",
+      "name": "DestationaryEncoderAttention",
+      "slot": "encoder",
+      "file": "sub_07_enc_destationary_attn.py",
+      "lines": [
+        68,
+        111
+      ],
+      "alias": "destationary_attn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "regions": [
+          "enc"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "编码 x [B,L,D]、τ、δ 和层号",
+        "x 同源投影 Q、K、V 并分头",
+        "τ QKᵀ + δ，不做掩码",
+        "除以 √E，Softmax 后 Dropout",
+        "加权聚合 V",
+        "合并头并线性回投",
+        "Dropout 后加回 x 并归一化",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "编码逐位置前馈",
+      "name": "EncoderPositionwiseFeedForward",
+      "slot": "encoder",
+      "file": "sub_08_enc_positionwise_ffn.py",
+      "lines": [
+        21,
+        57
+      ],
+      "alias": "positionwise_ffn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "enc"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "输入 x [B,L,D]",
+        "换轴后 1×1 卷积 D → 隐层",
+        "激活并做 Dropout",
+        "再次卷积，换回并做 Dropout",
+        "加回 x 后做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "编码末端归一化",
+      "name": "EncoderFinalLayerNorm",
+      "slot": "encoder",
+      "file": "sub_09_enc_final_layer_norm.py",
+      "lines": [
+        5,
+        27
+      ],
+      "alias": "layer_norm",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [
+          "enc"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "在末维 D 做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "解码上下文拼接",
+      "name": "DecoderContextConstruction",
+      "slot": "decoder",
+      "file": "sub_10_dec_context.py",
+      "lines": [
+        5,
+        19
+      ],
+      "alias": "decoder_context",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "init"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s10"
+      ],
+      "steps": [
+        "标准化历史和解码输入",
+        "截取历史末 R 步",
+        "按解码输入末 P 步形状造零",
+        "沿时间轴依次拼接",
+        "输出 [B,R+P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "非平稳因果注意力",
+      "name": "DestationaryDecoderSelfAttention",
+      "slot": "decoder",
+      "file": "sub_11_dec_destationary_self_attn.py",
+      "lines": [
+        69,
+        115
+      ],
+      "alias": "destationary_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "self"
+        ],
+        "steps": [
+          2,
+          3
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "解码 x [B,L,D]、τ 和层号",
+        "x 同源投影 Q、K、V 并分头",
+        "τ QKᵀ，默认屏蔽未来位置",
+        "除以 √E，Softmax 后 Dropout",
+        "加权聚合 V",
+        "合并头并线性回投",
+        "Dropout 后加回 x 并归一化",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "非平稳交叉注意力",
+      "name": "DestationaryDecoderCrossAttention",
+      "slot": "decoder",
+      "file": "sub_12_dec_destationary_cross_attn.py",
+      "lines": [
+        60,
+        105
+      ],
+      "alias": "destationary_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "cross"
+        ],
+        "steps": [
+          4,
+          5
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "解码 x、编码记忆、τ、δ 和层号",
+        "x 投影 Q，记忆投影 K 与 V",
+        "τ QKᵀ + δ，可选交叉掩码",
+        "除以 √E，Softmax 后 Dropout",
+        "加权聚合 V",
+        "合并头并线性回投",
+        "Dropout 后加回 x 并归一化",
+        "输出 [B,L,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 13,
+      "title": "解码逐位置前馈",
+      "name": "DecoderPositionwiseFeedForward",
+      "slot": "decoder",
+      "file": "sub_13_dec_positionwise_ffn.py",
+      "lines": [
+        21,
+        57
+      ],
+      "alias": "positionwise_ffn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s13"
+      ],
+      "steps": [
+        "输入 x [B,L,D]",
+        "换轴后 1×1 卷积 D → 隐层",
+        "激活并做 Dropout",
+        "再次卷积，换回并做 Dropout",
+        "加回 x 后做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 14,
+      "title": "解码末端归一化",
+      "name": "DecoderFinalLayerNorm",
+      "slot": "decoder",
+      "file": "sub_14_dec_final_layer_norm.py",
+      "lines": [
+        5,
+        27
+      ],
+      "alias": "layer_norm",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          6
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s14"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "在末维 D 做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 15,
+      "title": "输出通道投影",
+      "name": "ForecastLinearHead",
+      "slot": "postprocessing",
+      "file": "sub_15_post_linear_head.py",
+      "lines": [
+        5,
+        27
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s15"
+      ],
+      "steps": [
+        "输入隐藏态 [B,L,D]",
+        "逐时点 Linear D → 输出通道",
+        "输出 [B,L,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 16,
+      "title": "预测段反标准化",
+      "name": "InverseNormalizationHead",
+      "slot": "postprocessing",
+      "file": "sub_16_post_denorm_head.py",
+      "lines": [
+        5,
+        10
+      ],
+      "alias": "denorm_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "restore"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [
+          "denorm"
+        ],
+        "note": "原版先还原全长序列再裁剪。拆解版由装配器先裁剪，子组件只还原预测段。"
+      },
+      "nodes": [
+        "s16"
+      ],
+      "steps": [
+        "已截取的预测 [B,P,C] 和统计量",
+        "广播乘标准差再加均值",
+        "输出预测 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 4.76837158203125e-07,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "9ba4cd6c6d9c45757996f116734eb57ebfeee1fdb4244393bc714abf40a5a170",
+    "code/sub_01_pre_instance_norm.py": "caa8a7aaddb106aa57baac405abfe00f6f059087ea30f83205351719653a8a72",
+    "code/sub_02_pre_destationary_factor_learner.py": "88760de7ec900b5fadaeb3b1fa6aefd4b77c1fc91c82228ca994faec6a0b2d4c",
+    "code/sub_03_emb_channel_dependent.py": "0028822c56313acc22b049ec9d3e03f241d0c56351ddac498b0b760d01fa6dfb",
+    "code/sub_04_emb_timestamp_embed.py": "3207aae3f6f3901f6b065a0ea17cbd9b5a5f9b7ef54f4498297a351b6c972284",
+    "code/sub_05_emb_positional_embed.py": "ed1482625ca24ba150a784050fc241343a579b6cc899297c96b55ecd8f93554c",
+    "code/sub_06_emb_conv_pos.py": "b8b5bff78c6c1f481f31cd9eb9fd7560e51009465b7b27ed9ee166bb419fc6b5",
+    "code/sub_07_enc_destationary_attn.py": "943971e1a79143d18aadb5035712b0b7fd8d02b13d4547b3215076f65c55fc2a",
+    "code/sub_08_enc_positionwise_ffn.py": "779da4fb4643fb16ebc8195a33e9734940986b4f0c105d057f3f617927ef70a5",
+    "code/sub_09_enc_final_layer_norm.py": "f402a22f91b7aafa4e0e6834a94f7cecd3cca9b899163067bcaede8e6b11c640",
+    "code/sub_10_dec_context.py": "805f0a325f92282c701680a315fc64b78c39977bb873c6e461fc46ae5e86146d",
+    "code/sub_11_dec_destationary_self_attn.py": "bc09cb63e79b21ec20f422f48dbe60e3f6e72dccbb27a95cce3c67fd52bf33c9",
+    "code/sub_12_dec_destationary_cross_attn.py": "be30fd7ad7b6a29c1fee2831087a99c4d4ed7b2fa4fccc903c62fda7694e5615",
+    "code/sub_13_dec_positionwise_ffn.py": "0afb2cb1552cb0c24b7396354c4ab972801d2cef1d13339e499a2b66be606c8b",
+    "code/sub_14_dec_final_layer_norm.py": "2e494009405d5a6a70e0e1a5ce62cfdb0390a2bfadbff6770deb4665dc4e0506",
+    "code/sub_15_post_linear_head.py": "bcde868646850fd2221cefcf8cbea2e322fea72c2c50893c036ffd47a5b1c735",
+    "code/sub_16_post_denorm_head.py": "b3528fdfb6e4237c093042348eaed6d0dfac0d1f5ba703b72354a67e1ea830a8",
+    "figures/assembled.svg": "aa89734d03d9de1f144156a0bf48a6873860d68d0b3047f155a0ac1fe1b2871f",
+    "figures/s01.svg": "81b4c64dc44b840fd2e6fbc3266c08110fe2c87b895e7899400bf0a865bdd869",
+    "figures/s02.svg": "7eac700fae0eaa52f8e1af1bdc92ba7d94b55af4ac82ad2f4286f04b687b75b3",
+    "figures/s03.svg": "782f444c42716b92621d86d043cfdfa84f885554bed9f9161fc19eda81d5a27b",
+    "figures/s04.svg": "cc3cee4d106d7e8a1e150f3a76c36363a93223bda9807dbf06583b42ecd59e16",
+    "figures/s05.svg": "35a10adb1f480e029525b3a62ac8e9c4cb759040db7fb606fb27b35f91cb7899",
+    "figures/s06.svg": "a7bc5d38a33880dc73c91dc4b56f5042e76e1a28a1b0a54ca13a7c079c5e96ea",
+    "figures/s07.svg": "32cb949ac50e7e1c999492e1606c9c0ce6343d1456fcf4ef20c0c3b10a2412d3",
+    "figures/s08.svg": "34a72624a705363226691f07607a7426ddc273acedd7b6dcad71bb7b471fb3e3",
+    "figures/s09.svg": "959ea1714c38d2f096c0b72701966d5d07c4df52a8e8df9c2a8851b66409a4c5",
+    "figures/s10.svg": "af9e7a6ea43942ad192e6b5c526353837bee8daf3c29207c02d541dd50d48d84",
+    "figures/s11.svg": "603716ffb0e008b5a8a2fbed40bd6aa1c23024e7371a84093fb2ce3d47bd428e",
+    "figures/s12.svg": "45bd109835ea2a1832fb17d833486022d20023761bdeb5215bb83222b5d42977",
+    "figures/s13.svg": "62c212ac416144ae1e62e66163797359cbc0bc0fa766daa5211717265508453f",
+    "figures/s14.svg": "9f3d748971ca1e40b127f18be619f4ee1ed1f95af37a7b21c509e795eafc027d",
+    "figures/s15.svg": "d1fa5fc3b3f3439f96f36bb81cf0038957c0f6f3034edd8f1bca4e7140335137",
+    "figures/s16.svg": "6d22a2cc8988001bfb23139ce83958153a964aff1583e3dd69295bca19c80818"
+  },
+  "plan_digest": "bd204d0f774a3bd7a3d9fb31cead074dd76de5da68ef7335809352f04b87e88e",
+  "verify_digest": "62dcf787ba0c5a880bb2dd2abff443b0899a25e44f0f1897ef0f0a2e60e164e5"
+}

@@ -1,5 +1,7 @@
 # 来源与版本
 
+`tier2/` 来自 TSCOMP 的 `tier2_components` 交付包。各模型的 `code/` 收录 `02_models_components` 下的子组件和整模装配代码，换行统一为 LF。清单中的机制与论文归属来自 `03_mechanism_dedup_pool` 的审计汇总和各模型展开记录，验证数据来自各模型的最终记录及 `04_verification_and_report` 的整体验收汇总。机制与文件的[对应表](tools/tier_links.py)、中文说明、图示及标注由本项目整理。论文图与原版预测图沿用相同来源模型的材料。
+
 `components/` 中的 Python 文件来自 TSCOMP 的 component_equivalence 两批实验，统一为 LF 换行。粗拆为 02_decomposed_components_10 的模型子目录下的 code，历史拆解为 03_autoformer_leaf_composability 的 original_13_components。这些是项目内生成、改写和拆分的实验实现，保留拆解时的差异。仓库未打包上游完整代码库、论文 PDF、权重或数据集。
 
 预测参照包括 [Time-Series-Library](https://github.com/thuml/Time-Series-Library) 中的模型与层，以及实验项目的 DLinearBackbone 和 PatchTSTBackbone。相关上游声明见 [THUML 2021](notices/THUML-2021.txt)、[THUML 2022](notices/THUML-2022.txt)、[FEDformer](notices/FEDformer.txt) 和 [Apache 2.0](notices/Apache-2.0.txt)。各声明适用范围以对应的上游项目为准。下表链接原论文和作者项目，仅用于追溯设计来源。具体拆解参照以实验版本为准。

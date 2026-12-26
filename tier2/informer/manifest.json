@@ -1,0 +1,833 @@
+{
+  "model": "informer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "预处理透传",
+      "name": "Sub01PreNoOp",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_no_op.py",
+      "lines": [
+        5,
+        12
+      ],
+      "alias": "none",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "x",
+          "ee",
+          "xd",
+          "de"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": "原版局部图展开编码入口。拆解版在编码与解码入口都调用此透传组件。"
+      },
+      "nodes": [
+        "s01",
+        "s01b"
+      ],
+      "steps": [
+        "输入 state",
+        "原样返回输入",
+        "输出 state"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "编码数值卷积",
+      "name": "Sub02EmbEncChannelToken",
+      "slot": "embedding_tokenization",
+      "file": "sub_02_emb_enc_channel_token.py",
+      "lines": [
+        44,
+        53
+      ],
+      "alias": "channel_dependent_embedding",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ee"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "从张量或字典取编码序列",
+        "[B,L,C] 换轴为 [B,C,L]",
+        "宽 3 的环形卷积 C → D",
+        "换回并输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "编码位置查表",
+      "name": "Sub03EmbEncConvPos",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_enc_conv_pos.py",
+      "lines": [
+        40,
+        49
+      ],
+      "alias": "conv_pos_tokenization",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ee"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "从编码输入取长度 L",
+        "截取正弦余弦位置表前 L 行",
+        "返回 [1,L,D]，不在此处相加"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "编码时间投影",
+      "name": "Sub04EmbEncTimestamp",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_enc_timestamp.py",
+      "lines": [
+        34,
+        48
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ee"
+        ],
+        "steps": [
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s04"
+      ],
+      "steps": [
+        "从编码输入取可选时间标记",
+        "按采样频率选输入维度，线性投影",
+        "输出 [B,L,D]，无标记返回 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "编码嵌入融合",
+      "name": "Sub05EmbEncResidualDropout",
+      "slot": "embedding_tokenization",
+      "file": "sub_05_emb_enc_residual_dropout.py",
+      "lines": [
+        5,
+        15
+      ],
+      "alias": "residual_add_dropout",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ee"
+        ],
+        "steps": [
+          3,
+          4,
+          5
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "数值、位置和可选时间嵌入",
+        "叠加数值与位置，有时间项则加入",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "解码数值卷积",
+      "name": "Sub06EmbDecChannelToken",
+      "slot": "embedding_tokenization",
+      "file": "sub_06_emb_dec_channel_token.py",
+      "lines": [
+        44,
+        53
+      ],
+      "alias": "channel_dependent_embedding",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "B"
+        ],
+        "nodes": [
+          "de"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "从张量或字典取解码序列",
+        "[B,L,C] 换轴为 [B,C,L]",
+        "宽 3 的环形卷积 C → D",
+        "换回并输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "解码位置查表",
+      "name": "Sub07EmbDecConvPos",
+      "slot": "embedding_tokenization",
+      "file": "sub_07_emb_dec_conv_pos.py",
+      "lines": [
+        40,
+        49
+      ],
+      "alias": "conv_pos_tokenization",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "B"
+        ],
+        "nodes": [
+          "de"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "从解码输入取长度 L",
+        "截取正弦余弦位置表前 L 行",
+        "返回 [1,L,D]，不在此处相加"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "解码时间投影",
+      "name": "Sub08EmbDecTimestamp",
+      "slot": "embedding_tokenization",
+      "file": "sub_08_emb_dec_timestamp.py",
+      "lines": [
+        34,
+        48
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "B"
+        ],
+        "nodes": [
+          "de"
+        ],
+        "steps": [
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "从解码输入取可选时间标记",
+        "按采样频率选输入维度，线性投影",
+        "输出 [B,L,D]，无标记返回 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "解码嵌入融合",
+      "name": "Sub09EmbDecResidualDropout",
+      "slot": "embedding_tokenization",
+      "file": "sub_09_emb_dec_residual_dropout.py",
+      "lines": [
+        5,
+        15
+      ],
+      "alias": "residual_add_dropout",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "B"
+        ],
+        "nodes": [
+          "de"
+        ],
+        "steps": [
+          3,
+          4,
+          5
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "数值、位置和可选时间嵌入",
+        "叠加数值与位置，有时间项则加入",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "稀疏注意力编码层",
+      "name": "Sub10EncProbSparseLayer",
+      "slot": "encoder",
+      "file": "sub_10_enc_prob_sparse_layer.py",
+      "lines": [
+        99,
+        133
+      ],
+      "alias": "prob_sparse_attn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "att1",
+          "att2"
+        ],
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          7
+        ],
+        "regions": [
+          "a"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10",
+        "s10b"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "同源投影 Q、K、V 并分头",
+        "随机抽键，按稀疏度筛选查询",
+        "对入选查询计算全部键的分数",
+        "以 V 均值初始化，用注意力更新",
+        "直接 view 为 [B,L,−1] 后投影",
+        "Dropout、残差加、LayerNorm",
+        "换轴、双卷积前馈、换回",
+        "再次残差相加并归一化",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "卷积蒸馏下采样",
+      "name": "Sub11EncMultiscaleDownsample",
+      "slot": "encoder",
+      "file": "sub_11_enc_multiscale_downsample.py",
+      "lines": [
+        27,
+        34
+      ],
+      "alias": "multiscale_downsample",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "distil"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "ds"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "换轴，环形卷积使 L → L + 2",
+        "BatchNorm1d 后接 ELU",
+        "最大池化，宽 3，步长 2",
+        "换回并输出 [B,⌈(L+2)/2⌉,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "跨变量层透传",
+      "name": "Sub12EncNoCrossVarAttn",
+      "slot": "encoder",
+      "file": "sub_12_enc_no_cross_var_attn.py",
+      "lines": [
+        5,
+        10
+      ],
+      "alias": "none",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "att2",
+          "memory"
+        ],
+        "steps": [],
+        "regions": [],
+        "note": "显式透传。原版图仅标出编码器末端的交接位置。"
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "输入 隐藏态 [B,L,D]",
+        "不执行额外的跨变量注意力",
+        "输出 隐藏态 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 13,
+      "title": "编码末端归一化",
+      "name": "Sub13EncFinalNorm",
+      "slot": "encoder",
+      "file": "sub_13_enc_final_norm.py",
+      "lines": [
+        5,
+        11
+      ],
+      "alias": "final_layer_norm",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "memory"
+        ],
+        "steps": [
+          8
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s13"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "在末维 D 做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 14,
+      "title": "因果稀疏自注意力",
+      "name": "Sub14DecProbSparseSelfAttn",
+      "slot": "decoder",
+      "file": "sub_14_dec_prob_sparse_self_attn.py",
+      "lines": [
+        113,
+        132
+      ],
+      "alias": "prob_sparse_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "causal"
+        ],
+        "steps": [
+          2,
+          3,
+          4
+        ],
+        "regions": [
+          "m"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s14"
+      ],
+      "steps": [
+        "解码输入 [B,L,D]",
+        "同源多头 Q、K、V",
+        "随机抽键，选取高稀疏度查询",
+        "按查询位置构造因果掩码",
+        "以 V 累积和初始化并更新选中位置",
+        "直接 view 后线性回投",
+        "Dropout 后加残差并归一化",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 15,
+      "title": "稀疏交叉注意力",
+      "name": "Sub15DecProbSparseCrossAttn",
+      "slot": "decoder",
+      "file": "sub_15_dec_prob_sparse_cross_attn.py",
+      "lines": [
+        96,
+        115
+      ],
+      "alias": "prob_sparse_cross_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "cross"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "d"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s15"
+      ],
+      "steps": [
+        "解码查询与编码记忆",
+        "查询投影 Q，记忆投影 K、V",
+        "随机抽键，选取高稀疏度查询",
+        "缩放打分，Softmax 后 Dropout",
+        "以 V 均值初始化并更新选中位置",
+        "直接 view 后线性回投",
+        "Dropout 后加残差并归一化",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 16,
+      "title": "解码卷积前馈",
+      "name": "Sub16DecConvFfUpdate",
+      "slot": "decoder",
+      "file": "sub_16_dec_conv_ff_update.py",
+      "lines": [
+        5,
+        25
+      ],
+      "alias": "conv_feedforward",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [
+          "d"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s16"
+      ],
+      "steps": [
+        "输入 x [B,L,D]",
+        "换轴后 1×1 卷积 D → 隐层",
+        "激活并做 Dropout",
+        "再次卷积，换回并做 Dropout",
+        "加回 x 后做 LayerNorm",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 17,
+      "title": "解码投影与截取",
+      "name": "Sub17PostLinearHead",
+      "slot": "postprocessing",
+      "file": "sub_17_post_linear_head.py",
+      "lines": [
+        5,
+        15
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj",
+          "out"
+        ],
+        "steps": [
+          8
+        ],
+        "regions": [
+          "y"
+        ],
+        "note": "原版在解码器末端投影，在模型入口裁剪。拆解版在此文件中完成投影和裁剪，归一化由装配器单独执行。"
+      },
+      "nodes": [
+        "s17"
+      ],
+      "steps": [
+        "解码输出 [B,L,D]",
+        "逐时点线性投影至输出维",
+        "截取最后 P 步",
+        "输出 [B,P,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "5ce174398693ce5badcfaf19975d4cd895ef39a43ac4208e5452dc61e28c12e4",
+    "code/sub_01_pre_no_op.py": "958a1ff1737aa7e69c0bd9fdc61f6b62fa3732dd7c9c3381ecb659128639d65b",
+    "code/sub_02_emb_enc_channel_token.py": "73c6e5b26c90071eaf997f32d0b56f3882233ad3b201c74cc30b2fbbdbd6daa5",
+    "code/sub_03_emb_enc_conv_pos.py": "798492515393b9fe162307ab90994777355b65b8a1ebd6b06973a2587c12fecb",
+    "code/sub_04_emb_enc_timestamp.py": "a8a530afc79db4e5ad8d7d0f79f594e262b02fa77c816dc94b4dddf92cfaec45",
+    "code/sub_05_emb_enc_residual_dropout.py": "585b93566258e775ebc918b8d15c830cd907f4e7a63152359e52dc9e63e584a5",
+    "code/sub_06_emb_dec_channel_token.py": "8fe7acd212c9e17aa7b3a5c40f12398327215838b78689ddbd3779a7176562c2",
+    "code/sub_07_emb_dec_conv_pos.py": "66c14bb293603d5f7735b72bf0df8a8c56a5792abf33c335fa1682e1786c2dea",
+    "code/sub_08_emb_dec_timestamp.py": "d24431acb789874aa989dd0595a26b59ed08db048b7a74c8c7a58534d707bbb2",
+    "code/sub_09_emb_dec_residual_dropout.py": "2c028c128f3016ab0616f41592b7e86e161a80378b4b8eb9999d8e0833cc7b8b",
+    "code/sub_10_enc_prob_sparse_layer.py": "ec2dd277136c282008daae2ead58a26d74fe0a5623ed153272fafb49badf464a",
+    "code/sub_11_enc_multiscale_downsample.py": "6d304a5fd0c89fd656675fee5c41bd1120d6300094eabefe240df8a1d9daae5a",
+    "code/sub_12_enc_no_cross_var_attn.py": "bb3781f68aacf62872e3864b8e0149937d180c9013aefde9afdb00e86cacdfa0",
+    "code/sub_13_enc_final_norm.py": "e4f455ae25ece50c120d70d7cecd616d78232e8422fb1cc9f76c505b68ad804c",
+    "code/sub_14_dec_prob_sparse_self_attn.py": "f5b1f1ec41fdc54314d8694375be55773740025d32f1180c4cb509f85dc64124",
+    "code/sub_15_dec_prob_sparse_cross_attn.py": "72e70e3cb607a4dd72105bcc17e2f2f97d4b0d7d6a8edddd139190e5e2dfa785",
+    "code/sub_16_dec_conv_ff_update.py": "941751ff2cca2c9fb2802ca1e4bad2d6d303c5c1839022bb866d0767fdbe01c2",
+    "code/sub_17_post_linear_head.py": "a0591b34a04cd2bda9525d88605ae35c5005bb30f73fe1604642fd2bfc5dafb0",
+    "figures/assembled.svg": "b28c0f5aaa434ab6e0f22c6de9a2f47e6127fccc5b0c7cd430ad4f47b96469f6",
+    "figures/s01.svg": "46732e59dc72989d337c01ee5d62bc10e738f00cf5800434a8c3575f9f3d021a",
+    "figures/s02.svg": "10424ff2ad8004aaa657461d421fcc2e17d0cea62d0d8fc4122bf06fc8c5af51",
+    "figures/s03.svg": "6d75f8dc39db9fb0d6f53ce330de8edb759f2fb2a6f87a10a999a6ba2ade1f03",
+    "figures/s04.svg": "a56745f7f7eefa0fa98048217957f73d9474a6ede01bf8f5818d7e783ab261a2",
+    "figures/s05.svg": "3cfbaa7c1eb5e03c9b0cfc5ed75ebebce35609efee780563bf1b3d59326ade0d",
+    "figures/s06.svg": "fbd7378f464c4e56fe2c39bd7ba20fe679855844be3e4c6d1fabcc1faf679b7f",
+    "figures/s07.svg": "22a5edf2d77df71241464ba1c855849d7520ac7b561bad038e540876d6f381e7",
+    "figures/s08.svg": "c92345c2333e28d63752fceefbb83ac93151005d8622956720002c9474a4a830",
+    "figures/s09.svg": "b87485e57b8e7448ecbde4df88e2d0b997cab9f2fa91b535e860e0a26b1871a9",
+    "figures/s10.svg": "d91c4e74bc68075ca2a392ac6533929d6aae2e7e45aadf477b41ec82c653b8b7",
+    "figures/s11.svg": "bdad9de7a365ef7c2eaab0e6c52c9f2d9a8334354c720eeaeffe91e9aebd8581",
+    "figures/s12.svg": "2e3c31e9cf0cab0625693a60d2c6d7ac5f95d3b44fc0f46bfeedc0c1e181b903",
+    "figures/s13.svg": "959ea1714c38d2f096c0b72701966d5d07c4df52a8e8df9c2a8851b66409a4c5",
+    "figures/s14.svg": "dd6a24e4602b7a2028a3bf591fd6b1d1e67f3544aadde5cc21d736e57b943a5c",
+    "figures/s15.svg": "5a56884ad261432c06485f92b4cecc06ee7759f0dbff19dd76f9f46723d556b6",
+    "figures/s16.svg": "fd3bf9b0485f17bf704bdbb689e08e05068cd0e8f7b8e81d4669734abadf76e8",
+    "figures/s17.svg": "2256e791f99c9abe023407a960b88a3d41b94f688fac7824c26ff28d1e29cd43"
+  },
+  "plan_digest": "39e97212da9baf309f91da1ee7763aab8b176afaa3f4dab45e246783c97f1514",
+  "verify_digest": "f48e9f24e9384568ed7d45a2b0312e676ae7f65de3b14391bdb1c29091109c12"
+}

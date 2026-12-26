@@ -1,0 +1,692 @@
+{
+  "model": "timesnet",
+  "rows": [
+    {
+      "number": 1,
+      "title": "实例标准化",
+      "name": "InstanceRevINNormalizer",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_revin.py",
+      "lines": [
+        5,
+        37
+      ],
+      "alias": "revin",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "norm"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入 [B,L,C]",
+        "基准取时间均值或末值",
+        "标准差取 √(总体方差 + ε)",
+        "减基准再除标准差",
+        "输出同形序列和两组统计量"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "环形卷积嵌入",
+      "name": "CircularTokenEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_02_emb_conv_tokenization.py",
+      "lines": [
+        5,
+        31
+      ],
+      "alias": "conv_pos",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "输入 [B,L,C]",
+        "换轴到 [B,C,L]",
+        "宽 3 的环形卷积 C → D",
+        "换回并输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "正弦位置查表",
+      "name": "SinusoidalPositionEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_positional.py",
+      "lines": [
+        6,
+        24
+      ],
+      "alias": "conv_pos",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "从输入取序列长度 L",
+        "截取正弦余弦表前 L 行",
+        "输出位置张量 [1,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "时间标记嵌入",
+      "name": "TimestampEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_timestamp.py",
+      "lines": [
+        24,
+        94
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s04"
+      ],
+      "steps": [
+        "输入时间标记或 None",
+        "timeF 线性投影到 D 维",
+        "否则将日历字段嵌入相加",
+        "输出 [B,L,D]，无标记返回 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "嵌入相加与失活",
+      "name": "DataEmbeddingAssembly",
+      "slot": "embedding_tokenization",
+      "file": "sub_05_emb_assembly.py",
+      "lines": [
+        5,
+        23
+      ],
+      "alias": "embedding_fusion",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "数值、位置及可选时间嵌入",
+        "数值加位置，有时间项则一并加",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "时间轴延长",
+      "name": "LinearTemporalExpansion",
+      "slot": "encoder",
+      "file": "sub_06_enc_linear_temporal.py",
+      "lines": [
+        5,
+        26
+      ],
+      "alias": "linear_temporal",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "expand"
+        ],
+        "steps": [
+          3,
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "输入 [B,L,D]",
+        "交换时间轴与特征轴",
+        "沿时间投影 L → L + P",
+        "换回并输出 [B,L+P,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "主周期检测",
+      "name": "FFTPeriodDetector",
+      "slot": "encoder",
+      "file": "sub_07_enc_fft_period.py",
+      "lines": [
+        5,
+        24
+      ],
+      "alias": "fourier_period_detection",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "block",
+          "block2"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "fft"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "输入 [B,T,D]",
+        "沿时间 rFFT，幅值跨批和通道平均",
+        "直流幅值置零，选前 K 个索引 i",
+        "周期为 ⌊T/i⌋",
+        "各样本取这些频点的通道均幅",
+        "输出周期数组和权重 [B,K]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "按周期折叠",
+      "name": "PeriodFold2D",
+      "slot": "encoder",
+      "file": "sub_08_enc_period_fold.py",
+      "lines": [
+        5,
+        56
+      ],
+      "alias": "timesnet_2d",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "block",
+          "block2"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [
+          "reshape"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s08",
+        "s08b",
+        "s08c"
+      ],
+      "steps": [
+        "输入 [B,T,D] 和周期 p ≥ 1",
+        "补零到 M·p，M = ⌈T/p⌉",
+        "分成 M 段再把特征轴移到前面",
+        "输出 [B,D,M,p] 和补齐长度"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "多核二维卷积",
+      "name": "TimesNetInception2D",
+      "slot": "encoder",
+      "file": "sub_09_enc_inception_2d.py",
+      "lines": [
+        64,
+        106
+      ],
+      "alias": "timesnet_2d",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "block",
+          "block2"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "inc",
+          "flat"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s09",
+        "s09b",
+        "s09c"
+      ],
+      "steps": [
+        "输入 [B,D,M,p] 和层号",
+        "并行奇数边长卷积，结果取均值",
+        "GELU",
+        "再做一组多核卷积并取均值",
+        "输出 [B,D,M,p]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "周期自适应融合",
+      "name": "AdaptivePeriodFusion",
+      "slot": "encoder",
+      "file": "sub_10_enc_period_fusion.py",
+      "lines": [
+        6,
+        23
+      ],
+      "alias": "period_weighted_fusion",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "block",
+          "block2"
+        ],
+        "steps": [
+          6
+        ],
+        "regions": [
+          "weight",
+          "sum"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10"
+      ],
+      "steps": [
+        "K 路周期输出与权重 [B,K]",
+        "各路沿末轴堆为 [B,T,D,K]",
+        "权重按周期做 Softmax 并扩展",
+        "逐样本加权，沿周期轴求和",
+        "输出 [B,T,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "周期块残差相加",
+      "name": "TimesBlockResidualLayerNorm",
+      "slot": "encoder",
+      "file": "sub_11_enc_residual_norm.py",
+      "lines": [
+        5,
+        30
+      ],
+      "alias": "residual_norm",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ln1",
+          "ln"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [
+          "res"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "块输出和原输入各 [B,T,D]",
+        "forward 仅做逐元素相加",
+        "输出 [B,T,D]",
+        "装配时另调 normalize 做层归一化"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "解码透传",
+      "name": "NoOpDecoder",
+      "slot": "decoder",
+      "file": "sub_12_dec_noop.py",
+      "lines": [
+        5,
+        10
+      ],
+      "alias": "no_op",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ln",
+          "head"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "输入 编码结果 [B,T,D]",
+        "原样返回输入",
+        "输出 编码结果 [B,T,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 13,
+      "title": "输出通道投影",
+      "name": "LinearForecastHead",
+      "slot": "postprocessing",
+      "file": "sub_13_post_linear_head.py",
+      "lines": [
+        5,
+        28
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "head"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s13"
+      ],
+      "steps": [
+        "输入隐藏态 [B,L,D]",
+        "逐时点 Linear D → 输出通道",
+        "输出 [B,L,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 14,
+      "title": "截取后还原尺度",
+      "name": "InstanceRevINDenormalizer",
+      "slot": "postprocessing",
+      "file": "sub_14_post_denorm.py",
+      "lines": [
+        5,
+        30
+      ],
+      "alias": "denorm_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "inv",
+          "out"
+        ],
+        "steps": [
+          2,
+          3,
+          4
+        ],
+        "regions": [],
+        "note": "原版先反标准化再裁剪。拆解版先取预测段，再用保存的统计量恢复尺度。"
+      },
+      "nodes": [
+        "s14"
+      ],
+      "steps": [
+        "预测 [B,T,C] 和统计量",
+        "先截取时间轴末 P 步",
+        "若统计量完整，乘标准差加基准",
+        "否则直接返回截取结果",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 2.980232238769531e-07,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "7d3dd1b5a4bd5581baf6fa3293f922b3b2fbbd1b63366ae6c2fcc0cf5169a8b3",
+    "code/sub_01_pre_revin.py": "15a16e4b368e89c34206f3e037aea81eec017a9696a503b8dff8f5e5d5ce8f45",
+    "code/sub_02_emb_conv_tokenization.py": "ce7c06e40206a9f256ed0da5c1db1bfb36ca8e6f2e962547c84cfc66c1550720",
+    "code/sub_03_emb_positional.py": "97a22993b94c2c9b423c9ae0cb37f9213acc91f98e3824c747d5843550a450d8",
+    "code/sub_04_emb_timestamp.py": "291c8c0fd799b082dfc0f8444325f880aa1c1afa4ca3e8a1883a8923cae186cf",
+    "code/sub_05_emb_assembly.py": "1bd2b1e3ee3ce38cf70be0ba2001ca4a619e3d7522015812f61917e3f265285f",
+    "code/sub_06_enc_linear_temporal.py": "01e3d88ced6522da03805cf03cec6632be7e08e731cc6f171815da44a04d8e2b",
+    "code/sub_07_enc_fft_period.py": "738a6442e2b175d185b7f364506b21ee31d4ee9f1e6401d11634277abee3531d",
+    "code/sub_08_enc_period_fold.py": "1303add68c1cc5298f4041515398fe1f33650de15e71c39205093430023af5a9",
+    "code/sub_09_enc_inception_2d.py": "5d4add7511293c63419f5d0922aa95f860c25a4f193c583e8e6a5dc69bcb5109",
+    "code/sub_10_enc_period_fusion.py": "95bce274fd5282007b221948a52f4d59f0c1804d040e71cd8faa3941f6ea758c",
+    "code/sub_11_enc_residual_norm.py": "3f4e3819c9a0187cab9b73ca5ed9c6cc70eadca73a89ac50119672610abe7738",
+    "code/sub_12_dec_noop.py": "8bbbe31cd984a226dcad6e92a76fdc1d440f1483491c521688f3ee9da29dcb44",
+    "code/sub_13_post_linear_head.py": "c40d2c41b6c0396360404522fbf54da648abe6f1cc03d7fa300c3ee03ee6f71c",
+    "code/sub_14_post_denorm.py": "e22ff0a1a05fdab69f346fee5dfc7aba9f23385c6e10a687dd8894b2bd00bc8a",
+    "figures/assembled.svg": "563a638278129c059ba2c89dabae61acd8717e786dce5ed3271c89dc13f307ad",
+    "figures/s01.svg": "6f474f077b96462a5bca344cd2a97181cdc2dc3cbd2fcfad758c7414f62de95d",
+    "figures/s02.svg": "c0efbc8e182fac2de8d057a536b5d2a175a2c3029cfa41721428a97092f2c0b1",
+    "figures/s03.svg": "f8badcd52b756b0d05bcc1049c88dcc22827a0c3645e78ddf368f0fc352ab6ca",
+    "figures/s04.svg": "f2760a17e3e1342f41b1c640326a048d9bed0cd0eb97a43820662dfb383f212e",
+    "figures/s05.svg": "b490b73586bcb05225b7d5479460aa72b06e6440c786cb7e30daf929d80e0b36",
+    "figures/s06.svg": "bc099e8e38820dacb1e919bcb9fa96dfd7055ab3c3a927c2cab229a9e4b145fe",
+    "figures/s07.svg": "4be508d156dc450cceee8e7276c20782868a56e01adae366ff0a3a01613ee1a6",
+    "figures/s08.svg": "9d259b9ccd2cb8b5c2c1104f5ffeb285727bfc1f63401fe85bcbbc7d09478963",
+    "figures/s09.svg": "bf5c3b76a32505821b581452998bfec2bf3dffcb80f3c103fb6604943b754fbc",
+    "figures/s10.svg": "6c37380a42bdc3974fc1df3fde72a4e031f904af80f8fbe503c3801c45dd03b3",
+    "figures/s11.svg": "ef9979f01ec6eabdffd08c395c33624bbaf7d20c39517090e0ce7ffd3782129b",
+    "figures/s12.svg": "6c9bfbfe7346999aa62f2d62fb41ae743cc61ccdeb20e0141b4f4e2d214ec63b",
+    "figures/s13.svg": "d1fa5fc3b3f3439f96f36bb81cf0038957c0f6f3034edd8f1bca4e7140335137",
+    "figures/s14.svg": "ccd8942d789dc9900d516d125ccb0c05c7fc9c0562e868a9b03dba368c0d605e"
+  },
+  "plan_digest": "d54ddcea3c893e686eb09d3cf229e8a4a3548feca648a58a05e96b1de251ddbe",
+  "verify_digest": "b3edc351daef64dd246ab781042f310b7280d2e571257a20b0e998187c6a6fbf"
+}

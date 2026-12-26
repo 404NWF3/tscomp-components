@@ -1,0 +1,550 @@
+{
+  "model": "itransformer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "逐变量实例标准化",
+      "name": "InstanceSeriesNormalization",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_instance_norm.py",
+      "lines": [
+        5,
+        20
+      ],
+      "alias": "instance_norm",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "norm"
+        ],
+        "steps": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入 [B,L,C]",
+        "减去断开梯度的时间均值",
+        "除以 √(总体方差 + ε)",
+        "输出标准化序列和均值、标准差"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "变量轴前置",
+      "name": "InvertedVariateOrganization",
+      "slot": "embedding_tokenization",
+      "file": "sub_02_emb_inverted_organization.py",
+      "lines": [
+        5,
+        17
+      ],
+      "alias": "inverted_var",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "invert"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "输入 [B,L,C] 与可选 [B,L,F]",
+        "两路分别交换时间轴和特征轴",
+        "输出 [B,C,L] 与可选 [B,F,L]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "追加时间词元",
+      "name": "TemporalMarkChannelConcatenation",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_timestamp_concat.py",
+      "lines": [
+        5,
+        14
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "invert"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "变量 [B,C,L] 与可选时间词元",
+        "时间词元接在变量之后，无则透传",
+        "输出 [B,N,L]，N 为总词元数"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "整段历史投影",
+      "name": "InvertedLinearSeriesProjection",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_linear_time.py",
+      "lines": [
+        5,
+        15
+      ],
+      "alias": "linear_time",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          3
+        ],
+        "regions": [
+          "emb"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s04"
+      ],
+      "steps": [
+        "变量和时间词元 [B,N,L]",
+        "每个词元沿历史轴 Linear L → D",
+        "Dropout",
+        "输出 [B,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "多头查询键值投影",
+      "name": "MultiHeadQKVProjection",
+      "slot": "encoder",
+      "file": "sub_05_enc_multih_head_qkv.py",
+      "lines": [
+        24,
+        34
+      ],
+      "alias": "transformer_attn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [
+          "att"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "输入 [B,N,D] 与层号",
+        "三组线性投影，各拆为 H 头",
+        "输出 Q、K、V 各 [B,N,H,E]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "跨变量注意力",
+      "name": "CrossVariableAttentionMixer",
+      "slot": "encoder",
+      "file": "sub_06_enc_cross_var_mix.py",
+      "lines": [
+        24,
+        43
+      ],
+      "alias": "cross_var_mix",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          2,
+          3
+        ],
+        "regions": [
+          "att"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "Q、K、V 各 [B,N,H,E] 与层号",
+        "沿词元轴计算 QKᵀ / √E",
+        "Softmax 后 Dropout",
+        "按权重聚合 V",
+        "合并头并线性回投",
+        "输出 [B,N,D] 与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "残差卷积前馈",
+      "name": "EncoderResidualFeedForward",
+      "slot": "encoder",
+      "file": "sub_07_enc_residual_ffn.py",
+      "lines": [
+        24,
+        49
+      ],
+      "alias": "transformer_ffn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          3,
+          4,
+          5,
+          6
+        ],
+        "regions": [
+          "norm",
+          "ff",
+          "norm2"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "输入 x、注意力输出与层号",
+        "Dropout 后加 x，再做 LayerNorm",
+        "换轴，1×1 卷积、激活、Dropout",
+        "再次卷积，换回并 Dropout",
+        "残差相加再做 LayerNorm",
+        "输出 [B,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "编码末端归一化",
+      "name": "EncoderFinalLayerNorm",
+      "slot": "encoder",
+      "file": "sub_08_enc_final_norm.py",
+      "lines": [
+        5,
+        13
+      ],
+      "alias": "transformer_norm",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ln"
+        ],
+        "steps": [
+          7
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "输入 [B,N,D]",
+        "在末维 D 做 LayerNorm",
+        "输出 [B,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "解码透传",
+      "name": "EncoderOnlyDecoderNoOp",
+      "slot": "decoder",
+      "file": "sub_09_dec_noop.py",
+      "lines": [
+        5,
+        12
+      ],
+      "alias": "no_op",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "ln",
+          "head"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "输入 编码词元 [B,N,D]",
+        "忽略可选解码上下文",
+        "输出 编码词元 [B,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "逐变量预测与筛选",
+      "name": "PerVariateLinearPredictionHead",
+      "slot": "postprocessing",
+      "file": "sub_10_post_linear_head.py",
+      "lines": [
+        5,
+        16
+      ],
+      "alias": "channel_indep_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "head",
+          "cut"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "y"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10"
+      ],
+      "steps": [
+        "编码词元 [B,N,D]",
+        "逐词元线性投影 D → P",
+        "换轴到 [B,P,N]",
+        "只取前 C 个变量，移除时间词元",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "逐变量反标准化",
+      "name": "ForecastDenormalization",
+      "slot": "postprocessing",
+      "file": "sub_11_post_denorm.py",
+      "lines": [
+        5,
+        17
+      ],
+      "alias": "denorm_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "inv"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [],
+        "note": "此文件还原尺度，装配器负责裁剪预测段。"
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "预测 [B,P,C] 和统计量",
+        "均值和标准差各复制 P 步",
+        "乘标准差再加均值",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "124918e349d25e9583918e7f0b9fb55206f61e93a9a59f8b95a87d796c78fa10",
+    "code/sub_01_pre_instance_norm.py": "d43ff21bbe8e9269c1d1614f5ae9c9e45935c6479cbd382cba81d9a003b115aa",
+    "code/sub_02_emb_inverted_organization.py": "ec5e8bf518a182bfa049cca24375c692af87f50dcc933d5edbab1d331f397eec",
+    "code/sub_03_emb_timestamp_concat.py": "225979c551c7bbcabc04124fcc1ed74dd5f92275cecea579904ebb42753262f1",
+    "code/sub_04_emb_linear_time.py": "cf890bc8071671717b13e1c47e56dc92298c49cbe91e7804a570391280bba9a6",
+    "code/sub_05_enc_multih_head_qkv.py": "8fc4bc619b0b658da0c330d5e5d9b1c7a6d0a2cda25ede2ba2582f97e2481f82",
+    "code/sub_06_enc_cross_var_mix.py": "ab8584718a3aaf7650c7ec9890ff03fcdd2d92679c4cecf03b86d3080d63c612",
+    "code/sub_07_enc_residual_ffn.py": "33a5099796669173e3c75a40f19fd80d8959fef39e1c11822e9d00c64e597905",
+    "code/sub_08_enc_final_norm.py": "c2935cfe1485febb91cf50fa97e9dd2e5eeb9f501813de1afbbab9425789d5e7",
+    "code/sub_09_dec_noop.py": "beb321573ce728fca93568ad84a2c0c1da6a5466de4e3f9be17c0915673cbf32",
+    "code/sub_10_post_linear_head.py": "f42376dd4812deb3dfc1b3e447f35ef0e732e41b9d89a20e09e2bcfcda02f59b",
+    "code/sub_11_post_denorm.py": "e2cf13e9b1eeeff52651da0070a66179dc873228a8c86de12067079c45084a03",
+    "figures/assembled.svg": "203303c29ba3d05e16b606fc2d6f2464cfd9e3ac489e16e1b603e7183bef7188",
+    "figures/s01.svg": "02154e284be1b1c95faaf0bbcc626c146110285a107a2b64ffa9529d323ca7f3",
+    "figures/s02.svg": "768f57d5d53280f94d5705082eaaafd90488fec02e1598f0140abdf14a85e12b",
+    "figures/s03.svg": "295d5b94576831b5a4158b4d5edbaf8fb7bae25eb8d71a1d07cc8ee6a369f6c9",
+    "figures/s04.svg": "56ab5002192cef90f4b79f70e820ce21bab87873268e4e29f4e8ddfcf4b4642b",
+    "figures/s05.svg": "fedb42cb66c0753d8cfbf61f9b675a24ada39c9cf6c6477cf6a02360e8d724c9",
+    "figures/s06.svg": "3866444060063b0a20c424492c6ba57d0e133186349f359b002574e7a1c1254e",
+    "figures/s07.svg": "5c4bebb00b3a863e4ada6d83f5d60320aeaf8594470ff536ef2c06fded363a3a",
+    "figures/s08.svg": "c706f90a6b69bd4597ba7b6720f736f47fa66df5a9be6f52ec41468fc28301be",
+    "figures/s09.svg": "b3fcc15346a8872a78554c65881682838863379382b76be9fb1fd1f58ad9d757",
+    "figures/s10.svg": "f2d4aa1b458cf8b029071e019abf897ed1a4f72ee2f606c73e5464701c82e285",
+    "figures/s11.svg": "ffcd65b1c3fe9dca1c812dd1b10e96daf128052560eb18978cee08d19656214d"
+  },
+  "plan_digest": "3cf56eb810d0da484bcfd47f7b2936c8277a20032183192894aab60072b1e610",
+  "verify_digest": "774f5f140ff5a1f99ca80c52285106c725ee1f810a61740e0cd53f8edd7143a1"
+}

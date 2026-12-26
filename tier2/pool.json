@@ -1,0 +1,1781 @@
+{
+  "mechanisms": [
+    {
+      "id": "preprocessing/destationary_norm",
+      "slot": "preprocessing",
+      "key": "destationary_norm",
+      "title": "去平稳因子估计",
+      "origins": [
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            1,
+            2
+          ],
+          "note": "01 提供均值和标准差，02 用原序列及这些统计量分别学习缩放因子 τ 和偏置 Δ。",
+          "records": [
+            {
+              "name": "DeStationaryFactorLearner(tau/delta)",
+              "description": "用 SeriesConv + MLP 从原始序列与统计量学习去平稳因子 tau（逐样本标量）与 delta（逐时间步偏置），供注意力打分重缩放。",
+              "source_location": "Nonstationary_Transformer.py:Projector / tau_learner / delta_learner",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/instance_norm",
+      "slot": "preprocessing",
+      "key": "instance_norm",
+      "title": "逐实例标准化",
+      "origins": [
+        {
+          "model": "itransformer",
+          "numbers": [
+            1
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "Per-instance series normalization",
+              "description": "沿每个变量的时间维计算均值和标准差，并使用 detach 后的统计量对输入序列执行实例级标准化。",
+              "source_location": "Model.forecast",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            1
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "InstanceNorm(MeanStd)",
+              "description": "对每个变量的历史序列逐实例计算均值与方差并做标准化，是非平稳 Transformer 的核心预处理。",
+              "source_location": "Nonstationary_Transformer.py:Model.forecast (mean_enc / std_enc 计算与减除)",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            2
+          ],
+          "note": "各尺度分别标准化，use_norm 关闭时跳过。",
+          "records": [
+            {
+              "name": "分尺度实例归一化",
+              "description": "对每个尺度的输入序列执行可逆实例级标准化；use_norm=0 时通过 non_norm 关闭该处理。",
+              "source_location": "Model.__init__.normalize_layers / Model.forecast",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            1
+          ],
+          "note": "类名含 RevIN，实际使用逐变量统计量，不含可学习的仿射参数。",
+          "records": [
+            {
+              "name": "逐样本均值方差归一化",
+              "description": "在长期预测主链入口计算历史序列各变量的均值和标准差，并将输入中心化及标准化。",
+              "source_location": "TimesNet.py::Model.forecast",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/ma_decomp",
+      "slot": "preprocessing",
+      "key": "ma_decomp",
+      "title": "输入序列移动平均分解",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            1,
+            2
+          ],
+          "note": "01 分解序列，02 用零和历史均值补齐解码器的季节、趋势初值。编码器仍读原序列。",
+          "records": [
+            {
+              "name": "input_series_decomposition",
+              "description": "在长期预测主链开始时通过移动平均将输入序列分解为季节项和趋势项，并分别构造编码器输入以及解码器的季节、趋势初值；该过程不包含实例归一化或反归一化。",
+              "source_location": "Autoformer.py: Model.__init__ / Model.forecast; Autoformer_EncDec.py: series_decomp / moving_avg",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        },
+        {
+          "model": "dlinear",
+          "numbers": [
+            2
+          ],
+          "note": "先投影输入特征，再对每个通道做移动平均分解。",
+          "records": [
+            {
+              "name": "Moving-Average Series Decomposition",
+              "description": "对每个输入通道使用移动平均提取趋势分量，并将原序列与趋势相减得到季节分量。",
+              "source_location": "SeriesDecomp.forward / MovingAvg.forward",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            1
+          ],
+          "note": "分解和解码初值构造合在 01 中。编码器读取原序列。",
+          "records": [
+            {
+              "name": "Moving-average series decomposition",
+              "description": "在长期预测主链中通过移动平均将输入序列分解为季节项和趋势项，分别进入后续编码器与解码器。",
+              "source_location": "FEDformer.py: Model.__init__ / Model.forecast; series_decomp(self.decomp)",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            4
+          ],
+          "note": "仅关闭通道独立时分解。装配器把趋势交给 13，嵌入仍读取分解前的序列。",
+          "records": [
+            {
+              "name": "移动平均序列分解",
+              "description": "在非通道独立模式下，预测编码前使用移动平均将输入分解为季节项和趋势项。",
+              "source_location": "Model.preprocess / Model.pre_enc",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/multiscale_downsample",
+      "slot": "preprocessing",
+      "key": "multiscale_downsample",
+      "title": "多尺度输入下采样",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            1
+          ],
+          "note": "按尺度生成短序列，有时间标记时同步抽取。",
+          "records": [
+            {
+              "name": "多尺度输入采样",
+              "description": "依据 down_sampling_method 使用最大池化、平均池化或步长卷积生成多尺度输入序列，并同步抽取对应时间标记。",
+              "source_location": "Model.__multi_scale_process_inputs",
+              "sub_dimension_11d": "series_sampling_mixing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/none",
+      "slot": "preprocessing",
+      "key": "none",
+      "title": "预处理透传",
+      "origins": [
+        {
+          "model": "informer",
+          "numbers": [
+            1
+          ],
+          "note": "长期预测中，编码与解码输入均原样传递。",
+          "records": [
+            {
+              "name": "无长期预测预处理",
+              "description": "long_forecast 主链未执行实例归一化、序列分解或采样混合；源码中的均值方差归一化仅用于 short_forecast。",
+              "source_location": "Informer.py::Model.long_forecast",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/revin",
+      "slot": "preprocessing",
+      "key": "revin",
+      "title": "可逆实例归一化",
+      "origins": [
+        {
+          "model": "patchtst",
+          "numbers": [
+            2
+          ],
+          "note": "预测末端的 10 复用 02 保存的统计量和可选的仿射参数。",
+          "records": [
+            {
+              "name": "可逆实例归一化",
+              "description": "在输入通道投影后对每个变量的时间序列执行可逆实例归一化，并在预测完成后恢复原始统计量。",
+              "source_location": "RevIN、PatchTSTBackbone._build、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "series_normalization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "preprocessing/seg_padding",
+      "slot": "preprocessing",
+      "key": "seg_padding",
+      "title": "序列补齐与预测占位",
+      "origins": [
+        {
+          "model": "crossformer",
+          "numbers": [
+            1
+          ],
+          "note": "复制末值，将输入长度补齐到片段长度的整数倍。",
+          "records": [
+            {
+              "name": "序列分段补齐",
+              "description": "在序列分块前使用 ReplicationPad1d 将输入长度补齐到 seg_len 的整数倍，以保证输入可完整划分为固定长度片段。",
+              "source_location": "layers/Embed.py: PatchEmbedding.__init__/forward",
+              "sub_dimension_11d": "series_sampling_mixing"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            1
+          ],
+          "note": "01 给历史季节项右侧补零，预留解码预测窗口。这里没有分段对齐操作。",
+          "records": [
+            {
+              "name": "Seasonal decoder-input padding",
+              "description": "对分解得到的季节项保留 label_len 个历史位置，并在时间维右侧补零以构造长度为 label_len + pred_len 的解码器输入。",
+              "source_location": "FEDformer.py: Model.forecast",
+              "sub_dimension_11d": "series_padding"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/channel_dependent",
+      "slot": "embedding_tokenization",
+      "key": "channel_dependent",
+      "title": "多通道联合嵌入",
+      "origins": [
+        {
+          "model": "informer",
+          "numbers": [
+            2,
+            6
+          ],
+          "note": "02 和 06 分别对编码、解码输入的所有通道做联合卷积。",
+          "records": [
+            {
+              "name": "联合通道值嵌入",
+              "description": "标准 DataEmbedding 使用 Conv1d 在时间轴上联合投影全部输入变量至 d_model，不是通道独立模式，也未采用 DataEmbedding_inverted 的变量反转模式。",
+              "source_location": "Embed.py::DataEmbedding, TokenEmbedding",
+              "sub_dimension_11d": "channel_mode"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/channel_indep",
+      "slot": "embedding_tokenization",
+      "key": "channel_indep",
+      "title": "通道独立重排",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            3
+          ],
+          "note": "启用通道独立时将变量并入批次维，并同步复制时间标记。",
+          "records": [
+            {
+              "name": "通道独立模式",
+              "description": "启用 channel_independence 时将每个变量的时间序列独立reshape为批维序列并分别嵌入；关闭时保留变量间联合表示。",
+              "source_location": "Model.forecast",
+              "sub_dimension_11d": "channel_mode"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/conv_pos",
+      "slot": "embedding_tokenization",
+      "key": "conv_pos",
+      "title": "卷积值嵌入与位置编码",
+      "origins": [
+        {
+          "model": "fedformer",
+          "numbers": [
+            2,
+            3
+          ],
+          "note": "02 的卷积类在编码、解码两端分别实例化，解码卷积由装配器直接调用。两端均用 03 加入位置和可选时间特征。",
+          "records": [
+            {
+              "name": "Convolutional value tokenization with positional encoding",
+              "description": "使用一维卷积将原始多变量序列逐时间点投影到 d_model，并叠加固定正弦位置编码形成编码器和解码器输入表示。",
+              "source_location": "layers/Embed.py: TokenEmbedding, PositionalEmbedding, DataEmbedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "informer",
+          "numbers": [
+            2,
+            3,
+            5,
+            6,
+            7,
+            9
+          ],
+          "note": "编码端由 02 卷积、03 生成位置、05 融合。解码端对应 06、07、09。",
+          "records": [
+            {
+              "name": "卷积值嵌入与正弦位置嵌入",
+              "description": "逐时刻多变量序列由填充长度为 3 的循环 Conv1d 编码，并与固定正弦位置嵌入相加。",
+              "source_location": "Embed.py::TokenEmbedding, PositionalEmbedding, DataEmbedding.forward",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            3,
+            5,
+            6
+          ],
+          "note": "汇总中的两条实例分别指 03 数值卷积和 05 位置编码，由 06 相加。编码与解码均使用这组文件。",
+          "records": [
+            {
+              "name": "TokenEmbedding(CircularConv1d)",
+              "description": "以核长 3 的循环一维卷积在时间维逐点编码变量取值（通道混合模式，非通道独立），再与正弦位置嵌入相加构成逐点 token。",
+              "source_location": "Embed.py:TokenEmbedding (Conv1d k=3, circular padding) + DataEmbedding.value_embedding",
+              "sub_dimension_11d": "series_tokenization"
+            },
+            {
+              "name": "PositionalEmbedding(Sinusoidal)",
+              "description": "为 token 添加固定正弦位置编码以保留时间顺序信息（与卷积值嵌入共用同一子维度）。",
+              "source_location": "Embed.py:PositionalEmbedding, DataEmbedding.position_embedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            2,
+            3,
+            5
+          ],
+          "note": "02 对数值做卷积，03 生成正弦位置编码，05 将各路嵌入相加。",
+          "records": [
+            {
+              "name": "卷积值嵌入与位置编码",
+              "description": "使用圆形填充的 Conv1d 将原始多变量序列投影到 d_model 维，并叠加固定正弦位置编码。",
+              "source_location": "Embed.py::DataEmbedding, Embed.py::TokenEmbedding, Embed.py::PositionalEmbedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/conv_wo_pos",
+      "slot": "embedding_tokenization",
+      "key": "conv_wo_pos",
+      "title": "无位置编码的卷积嵌入",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            3
+          ],
+          "note": "编码与解码的数值嵌入均在 03 中实现，时间标记在 04 中加入。",
+          "records": [
+            {
+              "name": "channel_dependent_conv_token_embedding",
+              "description": "使用核大小为3且采用循环填充的 Conv1d，在时间维上联合投影所有原始变量到 d_model，形成通道依赖的逐点卷积式 token 表示，并且不添加正弦位置编码。",
+              "source_location": "Embed.py: DataEmbedding_wo_pos / TokenEmbedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            5
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "无位置卷积值嵌入",
+              "description": "使用圆形填充的 Conv1d 对逐时间点值进行卷积编码，不叠加绝对位置嵌入。",
+              "source_location": "Embed.DataEmbedding_wo_pos / Embed.TokenEmbedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/inverted_var",
+      "slot": "embedding_tokenization",
+      "key": "inverted_var",
+      "title": "以变量为 Token",
+      "origins": [
+        {
+          "model": "itransformer",
+          "numbers": [
+            2
+          ],
+          "note": "02 交换变量轴与时间轴，后续由 04 投影每个变量的完整历史。",
+          "records": [
+            {
+              "name": "Inverted variate tokenization",
+              "description": "将时间维转为 token 维，使每个变量变量的整段历史序列被编码为一个 token，编码器注意力随后在变量 token 之间进行。",
+              "source_location": "layers/Embed.py: DataEmbedding_inverted.forward",
+              "sub_dimension_11d": "channel_mode"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/linear_time",
+      "slot": "embedding_tokenization",
+      "key": "linear_time",
+      "title": "时间或特征线性投影",
+      "origins": [
+        {
+          "model": "dlinear",
+          "numbers": [
+            1
+          ],
+          "note": "沿特征维投影到变量通道，各时间步共享权重。",
+          "records": [
+            {
+              "name": "Input Feature Projection",
+              "description": "通过逐时间步共享线性层将输入的 d_model 维特征投影为 enc_in 个变量通道，不引入额外位置或时间戳嵌入。",
+              "source_location": "DLinearBackbone._build / DLinearBackbone.forward",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "itransformer",
+          "numbers": [
+            4
+          ],
+          "note": "沿时间维把每个变量的整段历史投影到隐藏维。",
+          "records": [
+            {
+              "name": "Linear variate-history embedding",
+              "description": "使用线性层将每个变量在输入窗口内的历史值投影到 d_model 维，形成逐变量的线性时间序列表示。",
+              "source_location": "layers/Embed.py: DataEmbedding_inverted.value_embedding",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            1
+          ],
+          "note": "在 RevIN 之前逐时点投影输入特征，分段投影另见 04。",
+          "records": [
+            {
+              "name": "时间点线性通道投影",
+              "description": "在归一化前使用线性层将每个时间点的 d_model 维输入投影为 enc_in 个变量通道。",
+              "source_location": "PatchTSTBackbone._build（input_proj）、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            6
+          ],
+          "note": "汇总归入嵌入，拆解文件归入编码器。06 沿时间维将历史序列扩展至历史长度与预测长度之和。",
+          "records": [
+            {
+              "name": "时间维线性对齐扩展",
+              "description": "沿时间维将长度 seq_len 的嵌入序列线性映射到 seq_len+pred_len，以对齐预测区间。",
+              "source_location": "TimesNet.py::Model.forecast 中的 predict_linear",
+              "sub_dimension_11d": "linear_time"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/patch_ci",
+      "slot": "embedding_tokenization",
+      "key": "patch_ci",
+      "title": "通道独立分段嵌入",
+      "origins": [
+        {
+          "model": "crossformer",
+          "numbers": [
+            2
+          ],
+          "note": "逐变量切分不重叠片段并投影，后续编码器仍通过路由器混合变量。",
+          "records": [
+            {
+              "name": "通道独立片段嵌入",
+              "description": "以长度和步长均为 12 的片段划分序列，将每个通道独立展开为片段序列，再通过线性层映射到 d_model。",
+              "source_location": "layers/Embed.py: PatchEmbedding.forward; Crossformer.py: Model.forecast",
+              "sub_dimension_11d": "channel_mode/series_tokenization"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            4,
+            5
+          ],
+          "note": "04 切片并投影，05 将变量并入批次维。可选的末尾补齐在 03 中完成。",
+          "records": [
+            {
+              "name": "通道独立 Patch 嵌入",
+              "description": "将各变量时间序列按固定长度和步长切分为 Patch，经线性层投影为 d_model 维 Token，并将各变量作为相互独立的批次处理。",
+              "source_location": "PatchEmbedding、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "channel_mode + series_tokenization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "embedding_tokenization/timestamp_embed",
+      "slot": "embedding_tokenization",
+      "key": "timestamp_embed",
+      "title": "时间标记与位置嵌入",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            4
+          ],
+          "note": "编码与解码分别加入对应的时间标记。",
+          "records": [
+            {
+              "name": "temporal_feature_embedding",
+              "description": "将外部时间标记编码为时间戳特征并加到数值 token 表示上；编码器和长期预测解码器均使用该机制。",
+              "source_location": "Embed.py: DataEmbedding_wo_pos / TemporalEmbedding / TimeFeatureEmbedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "crossformer",
+          "numbers": [
+            3,
+            7
+          ],
+          "note": "无日历时间戳嵌入。汇总收录的是位置编码，03 处理输入片段，解码器的 07 生成可学习的输出位置查询。",
+          "records": [
+            {
+              "name": "片段位置嵌入",
+              "description": "为输入和输出片段分别加入位置编码，其中 PatchEmbedding 使用正弦位置编码，编码器与解码器另使用可学习的片段级位置参数；长期预测主链未使用 x_mark 中的日历时间特征。",
+              "source_location": "layers/Embed.py: PatchEmbedding.forward/PositionalEmbedding; Crossformer.py: enc_pos_embedding/dec_pos_embedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            3
+          ],
+          "note": "时间特征投影与位置融合共用 03。装配器使用 TimeFeatureEmbedding，有时间标记时才加入。",
+          "records": [
+            {
+              "name": "Temporal timestamp embedding",
+              "description": "根据配置使用离散日历嵌入或线性时间特征投影，并与数值 token 和位置编码相加。",
+              "source_location": "layers/Embed.py: TemporalEmbedding, TimeFeatureEmbedding, DataEmbedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "informer",
+          "numbers": [
+            4,
+            8
+          ],
+          "note": "04 处理编码时间标记，08 处理解码时间标记。",
+          "records": [
+            {
+              "name": "时间戳特征嵌入",
+              "description": "根据 embed_type 将小时、星期、日期和月份等日历特征嵌入，或通过线性层投影连续时间特征。",
+              "source_location": "Embed.py::TemporalEmbedding, TimeFeatureEmbedding, DataEmbedding.forward",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "itransformer",
+          "numbers": [
+            3,
+            4
+          ],
+          "note": "无独立时间嵌入层。03 把时间标记作为额外变量拼接，04 对所有变量统一投影。",
+          "records": [
+            {
+              "name": "Timestamp feature embedding",
+              "description": "将原始时间标记特征与各变量历史值拼接后统一投影到 d_model 维；模型未使用独立的位置嵌入或独立时间嵌入模块。",
+              "source_location": "layers/Embed.py: DataEmbedding_inverted.forward",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            4
+          ],
+          "note": "编码与解码在 04 中分别处理时间标记，位置编码另见 05。",
+          "records": [
+            {
+              "name": "TemporalEmbedding(TimeFeature)",
+              "description": "把月/日/星期/小时（及分钟）等时间戳特征经嵌入或线性映射投影到 d_model，与值嵌入、位置嵌入相加。",
+              "source_location": "Embed.py:TemporalEmbedding / TimeFeatureEmbedding, DataEmbedding.temporal_embedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            6
+          ],
+          "note": "无日历时间戳嵌入。汇总收录的是按片段索引查取的可学习位置编码。",
+          "records": [
+            {
+              "name": "可学习位置编码",
+              "description": "为 Patch Token 添加按位置索引的可学习位置编码，以显式表示 Patch 在时间序列中的顺序。",
+              "source_location": "PositionalEncoding、PatchTSTBackbone._build、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            6
+          ],
+          "note": "有时间标记时才将其加入数值嵌入。",
+          "records": [
+            {
+              "name": "时间标记嵌入",
+              "description": "当输入提供时间标记时，将离散日历特征或时间特征投影并加到值嵌入上；无时间标记时该分支不参与计算。",
+              "source_location": "Embed.DataEmbedding_wo_pos / Embed.TemporalEmbedding / Embed.TimeFeatureEmbedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            4
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "时间戳特征嵌入",
+              "description": "根据 embed 配置将月、日、星期、小时等时间标记或连续时间特征投影并嵌入到值表示中。",
+              "source_location": "Embed.py::DataEmbedding, Embed.py::TemporalEmbedding, Embed.py::TimeFeatureEmbedding",
+              "sub_dimension_11d": "timestamp_embedding"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/autocorr",
+      "slot": "encoder",
+      "key": "autocorr",
+      "title": "编码自相关与时延聚合",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            5
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "period_dependency_auto_correlation",
+              "description": "在时间维上通过 FFT 计算周期相关性，选择具有高相关性的时延并执行时间延迟聚合，替代标准自注意力完成长序列时间依赖建模。",
+              "source_location": "AutoCorrelation.py: AutoCorrelation / AutoCorrelationLayer; Autoformer.py: EncoderLayer",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/cross_var_mix",
+      "slot": "encoder",
+      "key": "cross_var_mix",
+      "title": "跨变量特征混合",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            8
+          ],
+          "note": "仅关闭通道独立时执行。两层前馈网络处理联合表示的隐藏维，没有显式的变量间注意力。",
+          "records": [
+            {
+              "name": "跨变量特征混合",
+              "description": "关闭通道独立模式时，使用逐变量维度的两层前馈网络混合季节项和趋势项中的变量信息；源码未使用注意力机制。",
+              "source_location": "PastDecomposableMixing.__init__.cross_layer / PastDecomposableMixing.forward",
+              "sub_dimension_11d": "feature_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/destationary_attn",
+      "slot": "encoder",
+      "key": "destationary_attn",
+      "title": "编码去平稳注意力",
+      "origins": [
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            7
+          ],
+          "note": "用 τ 缩放注意力分数，再加上逐时间步的偏置 Δ。",
+          "records": [
+            {
+              "name": "DSAttention(De-Stationary Attention)",
+              "description": "在标准点积注意力打分上乘以学习到的 tau 并加 delta，实现非平稳序列的自适应注意力重归一化，堆叠 e_layers 层。",
+              "source_location": "SelfAttention_Family.py:DSAttention (scores = q·k * tau + delta)",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/dft_decomp",
+      "slot": "encoder",
+      "key": "dft_decomp",
+      "title": "离散傅里叶分解",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            7
+          ],
+          "note": "仅在 decomp_method=dft_decomp 时使用。07 沿时间维做 FFT，topk 实际沿末维取值并计算统一阈值。",
+          "records": [
+            {
+              "name": "PDM频域分解",
+              "description": "当 decomp_method='dft_decomp' 时，通过保留前top_k个频率分量的DFT重构得到季节项，并以原序列减去季节项得到趋势项。",
+              "source_location": "DFT_series_decomp / PastDecomposableMixing.__init__",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/dual_axis_attn",
+      "slot": "encoder",
+      "key": "dual_axis_attn",
+      "title": "编码双阶段注意力",
+      "origins": [
+        {
+          "model": "crossformer",
+          "numbers": [
+            5,
+            6
+          ],
+          "note": "05 在变量内部沿片段轴做注意力，06 通过路由器在变量间聚合和分发信息。",
+          "records": [
+            {
+              "name": "两阶段时间—变量注意力",
+              "description": "先在各变量内部沿时间片段轴执行全自注意力，再借助可学习路由向量执行跨变量聚合与分发，从而联合建模时间依赖和变量间依赖。",
+              "source_location": "layers/SelfAttention_Family.py: TwoStageAttentionLayer.forward",
+              "sub_dimension_11d": "network_backbone/feature_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/fourier_attn",
+      "slot": "encoder",
+      "key": "fourier_attn",
+      "title": "编码频域增强块",
+      "origins": [
+        {
+          "model": "fedformer",
+          "numbers": [
+            4
+          ],
+          "note": "计划将 04 命名为 FourierEncoderStack，装配器实际使用该文件的 Encoder，内部的 FourierBlock 负责频域混合。",
+          "records": [
+            {
+              "name": "Fourier-domain encoder attention",
+              "description": "编码器层在 FFT 频域中选择有限频率模态，通过可学习的复数线性变换完成时间维特征混合，再经逆 FFT 返回时域。",
+              "source_location": "FEDformer.py: Model.__init__; layers/FourierCorrelation.py: FourierBlock; layers/AutoCorrelation.py: AutoCorrelationLayer",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/linear_temporal",
+      "slot": "encoder",
+      "key": "linear_temporal",
+      "title": "时间维线性映射",
+      "origins": [
+        {
+          "model": "dlinear",
+          "numbers": [
+            4
+          ],
+          "note": "季节和趋势分支各自将历史长度映射到预测长度，可按通道独立或共享权重。",
+          "records": [
+            {
+              "name": "Seasonal-Trend Temporal Linear Projection",
+              "description": "使用沿时间维的线性映射分别将季节分量和趋势分量从 seq_len 投影到 pred_len；individual=False 时通道共享权重，individual=True 时每个通道使用独立权重。",
+              "source_location": "DLinearBackbone._build / DLinearBackbone.forward",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            8
+          ],
+          "note": "08 仅供对照。汇总所指的逐位置前馈网络以 1×1 卷积变换特征，未实现沿时间轴的线性投影。",
+          "records": [
+            {
+              "name": "Encoder FFN(Conv1d-1x1)",
+              "description": "每层注意力后接逐位置线性前馈网络（1x1 卷积实现），带残差与 LayerNorm，构成时间维特征混合。",
+              "source_location": "Transformer_EncDec.py:EncoderLayer.conv1/conv2 (逐位置 1x1 卷积前馈网络)",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/ma_decomp",
+      "slot": "encoder",
+      "key": "ma_decomp",
+      "title": "编码层内移动平均分解",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            7
+          ],
+          "note": "仅在 decomp_method=moving_avg 时使用，与 07 中的傅里叶分解二选一。",
+          "records": [
+            {
+              "name": "PDM移动平均分解",
+              "description": "当 decomp_method='moving_avg' 时，每个PDM块使用移动平均分解历史季节项和趋势项。",
+              "source_location": "PastDecomposableMixing.__init__ / series_decomp",
+              "sub_dimension_11d": "series_decomposition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/multiscale_downsample",
+      "slot": "encoder",
+      "key": "multiscale_downsample",
+      "title": "编码层间下采样",
+      "origins": [
+        {
+          "model": "crossformer",
+          "numbers": [
+            4
+          ],
+          "note": "第一级保持片段数量，后续级别合并相邻片段并投影。",
+          "records": [
+            {
+              "name": "层级片段合并降采样",
+              "description": "在后续编码尺度中按 win_size 合并相邻片段，经归一化和线性投影减少片段数量并形成多尺度层次化编码。",
+              "source_location": "layers/Crossformer_EncDec.py: SegMerging.forward; scale_block.forward",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        },
+        {
+          "model": "informer",
+          "numbers": [
+            11
+          ],
+          "note": "在编码层间依次执行卷积、批归一化、ELU 和最大池化。",
+          "records": [
+            {
+              "name": "可选蒸馏卷积下采样",
+              "description": "当 configs.distil 为真时，编码器相邻注意力层之间使用圆形卷积、批归一化、ELU 和最大池化进行时间长度减半。",
+              "source_location": "Informer.py::Model.__init__ conv_layers; Transformer_EncDec.py::ConvLayer",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/pdm_multiscale_mix",
+      "slot": "encoder",
+      "key": "pdm_multiscale_mix",
+      "title": "多尺度季节与趋势混合",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "note": "07 分解，08 仅在关闭通道独立时混合特征。09 将季节项由细到粗混合，10 将趋势项由粗到细混合，11 重组。",
+          "records": [
+            {
+              "name": "过去序列可分解混合块",
+              "description": "编码器由多层 PastDecomposableMixing 构成，将历史表示分解为季节项和趋势项，并分别执行自底向上的季节多尺度混合与自顶向下的趋势多尺度混合。",
+              "source_location": "PastDecomposableMixing / Model.forecast",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/prob_sparse_attn",
+      "slot": "encoder",
+      "key": "prob_sparse_attn",
+      "title": "编码概率稀疏注意力",
+      "origins": [
+        {
+          "model": "informer",
+          "numbers": [
+            10
+          ],
+          "note": "10 实现完整编码层，包含注意力、残差、前馈与归一化。",
+          "records": [
+            {
+              "name": "概率稀疏自注意力编码",
+              "description": "编码器各层通过 ProbAttention 采样稀疏查询并计算注意力，实现 O(L log L) 的时间维核心混合。",
+              "source_location": "Informer.py::Model.__init__ encoder; SelfAttention_Family.py::ProbAttention",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/timesnet_2d",
+      "slot": "encoder",
+      "key": "timesnet_2d",
+      "title": "周期折叠与二维卷积",
+      "origins": [
+        {
+          "model": "timesnet",
+          "numbers": [
+            7,
+            8,
+            9,
+            10
+          ],
+          "note": "07 检测周期，08 按周期折叠，09 执行二维卷积并展开，10 按周期权重融合。",
+          "records": [
+            {
+              "name": "周期感知二维卷积编码器",
+              "description": "通过 FFT 提取主导周期，将一维序列按多个周期重塑为二维变体，以并行 Inception 2D 卷积提取周期局部特征并按周期权重自适应聚合。",
+              "source_location": "TimesNet.py::TimesBlock.forward, Conv_Blocks.py::Inception_Block_V1",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "encoder/transformer_attn",
+      "slot": "encoder",
+      "key": "transformer_attn",
+      "title": "多头自注意力",
+      "origins": [
+        {
+          "model": "itransformer",
+          "numbers": [
+            5,
+            6
+          ],
+          "note": "05 投影查询、键和值，06 在变量 Token 之间做注意力。",
+          "records": [
+            {
+              "name": "Cross-variate self-attention encoder",
+              "description": "在倒置后的变量 token 序列上执行无掩码多头自注意力，实现跨变量信息交互；每个编码层还包含逐 token 的两层前馈网络、残差连接和层归一化。",
+              "source_location": "iTransformer.py: Encoder/EncoderLayer; layers/SelfAttention_Family.py: FullAttention",
+              "sub_dimension_11d": "feature_attention"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            7
+          ],
+          "note": "每个变量独立计算片段之间的自注意力，07 还包含残差、归一化和前馈网络。",
+          "records": [
+            {
+              "name": "Transformer 编码器",
+              "description": "在通道独立的 Patch Token 序列上堆叠标准 Transformer 编码层，通过多头自注意力和前馈网络建模 Patch 间的时间依赖。",
+              "source_location": "EncoderLayer、PatchTSTBackbone._build、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/autocorr",
+      "slot": "decoder",
+      "key": "autocorr",
+      "title": "解码自相关与时延聚合",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            8
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "decoder_self_auto_correlation",
+              "description": "在解码层内部对季节性解码序列执行自相关式时间延迟聚合，以建模预测序列自身的时间依赖。",
+              "source_location": "Autoformer.py: DecoderLayer / AutoCorrelation(True); AutoCorrelation.py: AutoCorrelation",
+              "sub_dimension_11d": "decoder_self_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/cross_attn",
+      "slot": "decoder",
+      "key": "cross_attn",
+      "title": "编解码交叉注意力",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            9
+          ],
+          "note": "以解码状态查询编码输出，使用自相关和时延聚合实现跨序列交互。",
+          "records": [
+            {
+              "name": "decoder_encoder_cross_auto_correlation",
+              "description": "使用解码序列作为查询、编码器输出作为键和值，通过自相关机制实现解码器与编码器之间的跨序列信息交互。",
+              "source_location": "Autoformer.py: DecoderLayer / AutoCorrelation(False); AutoCorrelation.py: AutoCorrelation",
+              "sub_dimension_11d": "decoder_cross_attention"
+            }
+          ]
+        },
+        {
+          "model": "crossformer",
+          "numbers": [
+            9
+          ],
+          "note": "每个解码层读取对应尺度的编码结果。",
+          "records": [
+            {
+              "name": "编码器—解码器交叉注意力",
+              "description": "解码查询逐层与对应尺度的编码器输出执行全交叉注意力，将历史编码信息注入未来片段表示。",
+              "source_location": "layers/Crossformer_EncDec.py: DecoderLayer.forward; layers/SelfAttention_Family.py: FullAttention.forward",
+              "sub_dimension_11d": "decoder_cross_attention"
+            }
+          ]
+        },
+        {
+          "model": "informer",
+          "numbers": [
+            15
+          ],
+          "note": "以无因果掩码的概率稀疏注意力读取编码结果。",
+          "records": [
+            {
+              "name": "编码器到解码器概率稀疏交叉注意力",
+              "description": "解码器使用无因果掩码的 ProbAttention 将解码状态作为查询、编码器输出作为键和值进行交叉注意力交互。",
+              "source_location": "Informer.py::Model.__init__ decoder; Transformer_EncDec.py::DecoderLayer.forward",
+              "sub_dimension_11d": "decoder_cross_attention"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            12
+          ],
+          "note": "交叉注意力同时接收 τ 和 Δ。",
+          "records": [
+            {
+              "name": "Decoder Cross-Attention(DSAttention, full)",
+              "description": "以编码器输出为 key/value 的全量交叉注意力，实现解码 token 与历史编码表示的交互。",
+              "source_location": "Transformer_EncDec.py:DecoderLayer.cross_attention; SelfAttention_Family.py:DSAttention(mask_flag=False)",
+              "sub_dimension_11d": "cross_attn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/destationary_attn",
+      "slot": "decoder",
+      "key": "destationary_attn",
+      "title": "解码去平稳自注意力",
+      "origins": [
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            11
+          ],
+          "note": "汇总提及 τ 和 Δ。装配器给 11 的因果自注意力只传入 τ，12 的交叉注意力才同时接收两者。",
+          "records": [
+            {
+              "name": "Decoder Self-Attention(DSAttention, causal)",
+              "description": "解码层内的因果掩码自注意力，同样使用 tau/delta 去平稳缩放，在已知标签段与零填充预测段上做自交互。",
+              "source_location": "SelfAttention_Family.py:DSAttention(mask_flag=True) in DecoderLayer.self_attention",
+              "sub_dimension_11d": "cross_attn"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/dual_axis_attn",
+      "slot": "decoder",
+      "key": "dual_axis_attn",
+      "title": "解码双阶段注意力",
+      "origins": [
+        {
+          "model": "crossformer",
+          "numbers": [
+            8
+          ],
+          "note": "08 先沿时间轴做自注意力，再通过路由器混合变量。跨编码尺度的查询另见 09。",
+          "records": [
+            {
+              "name": "解码器两阶段自注意力",
+              "description": "对可学习输出片段表示执行时间轴自注意力和基于路由器的跨变量自注意力，生成待与编码结果交互的解码表示。",
+              "source_location": "layers/SelfAttention_Family.py: TwoStageAttentionLayer.forward; layers/Crossformer_EncDec.py: DecoderLayer.forward",
+              "sub_dimension_11d": "decoder_self_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/fourier_attn",
+      "slot": "decoder",
+      "key": "fourier_attn",
+      "title": "解码频域自交互",
+      "origins": [
+        {
+          "model": "fedformer",
+          "numbers": [
+            5
+          ],
+          "note": "05 的频域块由 07 的解码层调用，外层投影沿用父类 AutoCorrelationLayer 的前向方法。",
+          "records": [
+            {
+              "name": "Fourier decoder self-interaction",
+              "description": "解码器自层使用与频域增强块同类的 FourierBlock，在选定频率模态上执行频域线性混合以建模解码序列内部的时间依赖。",
+              "source_location": "FEDformer.py: Model.__init__; layers/FourierCorrelation.py: FourierBlock",
+              "sub_dimension_11d": "network_backbone"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/fourier_cross_dec",
+      "slot": "decoder",
+      "key": "fourier_cross_dec",
+      "title": "频域交叉注意力",
+      "origins": [
+        {
+          "model": "fedformer",
+          "numbers": [
+            6
+          ],
+          "note": "06 嵌在 07 的解码层中。频域匹配后实际聚合的是键的频谱，值投影未参与这一步。",
+          "records": [
+            {
+              "name": "Fourier cross-attention",
+              "description": "解码器通过 FourierCrossAttention 在频域中匹配查询序列与编码器键值信息，从编码结果中提取未来预测所需特征。",
+              "source_location": "FEDformer.py: Model.__init__; layers/FourierCorrelation.py: FourierCrossAttention",
+              "sub_dimension_11d": "cross_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/multiscale_future_dec",
+      "slot": "decoder",
+      "key": "multiscale_future_dec",
+      "title": "多尺度未来投影",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            12
+          ],
+          "note": "各尺度分别投影到预测长度，启用通道独立时还会映射回变量空间。",
+          "records": [
+            {
+              "name": "未来多尺度预测混合",
+              "description": "对每个编码尺度分别执行未来时间投影，并在通道独立分支映射回变量空间；该解码路径不包含自注意力或交叉注意力。",
+              "source_location": "Model.future_multi_mixing",
+              "sub_dimension_11d": "decoder_mechanism"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/no_op",
+      "slot": "decoder",
+      "key": "no_op",
+      "title": "解码透传",
+      "origins": [
+        {
+          "model": "dlinear",
+          "numbers": [
+            5
+          ],
+          "note": "两路预测原样传给重构模块。",
+          "records": [
+            {
+              "name": "No Decoder",
+              "description": "模型采用直接线性预测，不包含自回归解码器、交叉注意力或渐进式解码过程。",
+              "source_location": "DLinearBackbone.forward",
+              "sub_dimension_11d": "decoder"
+            }
+          ]
+        },
+        {
+          "model": "itransformer",
+          "numbers": [
+            9
+          ],
+          "note": "编码结果直接送往预测头。",
+          "records": [
+            {
+              "name": "No explicit decoder",
+              "description": "长期预测主链不包含自回归解码器、交叉注意力或解码层，编码结果直接进入预测投影。",
+              "source_location": "iTransformer.py: Model.forecast",
+              "sub_dimension_11d": "decoder"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            8
+          ],
+          "note": "装配器先恢复批次与变量维，08 原样传递。",
+          "records": [
+            {
+              "name": "无解码器",
+              "description": "模型采用 Encoder-only 结构，编码器输出直接送入预测头，不包含自回归或交叉注意力解码器。",
+              "source_location": "PatchTSTBackbone.forward",
+              "sub_dimension_11d": "no_op"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            12
+          ],
+          "note": "编码结果直接送往预测头。",
+          "records": [
+            {
+              "name": "无独立解码器",
+              "description": "TimesNet 长期预测主链采用编码器输出直接投影，不包含自注意力、交叉注意力或渐进分解式解码器。",
+              "source_location": "TimesNet.py::Model.forecast",
+              "sub_dimension_11d": "decoder_mechanism"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/prob_sparse_attn",
+      "slot": "decoder",
+      "key": "prob_sparse_attn",
+      "title": "解码概率稀疏自注意力",
+      "origins": [
+        {
+          "model": "informer",
+          "numbers": [
+            14
+          ],
+          "note": "解码自注意力使用因果掩码。",
+          "records": [
+            {
+              "name": "概率稀疏自注意力解码",
+              "description": "解码器先以带因果掩码的 ProbAttention 对目标序列进行自注意力建模。",
+              "source_location": "Informer.py::Model.__init__ decoder; Transformer_EncDec.py::DecoderLayer.forward; SelfAttention_Family.py::ProbAttention",
+              "sub_dimension_11d": "decoder_self_attention"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "decoder/prog_decomp_dec",
+      "slot": "decoder",
+      "key": "prog_decomp_dec",
+      "title": "逐层分解与趋势累加",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            10,
+            11
+          ],
+          "note": "10 分三次提取趋势，归入后处理的 11 投影趋势残差。装配器在解码循环中逐层累加。",
+          "records": [
+            {
+              "name": "decoder_progressive_decomposition",
+              "description": "在自交互、跨交互和前馈计算之间逐步进行移动平均序列分解，累计各层趋势残差，并将最终季节表示与趋势表示结合。",
+              "source_location": "Autoformer_EncDec.py: DecoderLayer.forward / series_decomp; Autoformer.py: Model.forecast",
+              "sub_dimension_11d": "decoder_progressive_decomposition"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            7
+          ],
+          "note": "07 包含层内分解、趋势投影和逐层累加，趋势初值来自 01。",
+          "records": [
+            {
+              "name": "Progressive seasonal-trend decoding",
+              "description": "解码过程中持续对隐状态进行移动平均分解，并分别生成季节项与趋势项，同时使用趋势初值作为渐进预测先验。",
+              "source_location": "FEDformer.py: Model.forecast; layers/Autoformer_EncDec.py: Decoder, DecoderLayer, series_decomp",
+              "sub_dimension_11d": "progressive_decomposition"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postprocessing/channel_indep_head",
+      "slot": "postprocessing",
+      "key": "channel_indep_head",
+      "title": "通道独立预测头",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            12
+          ],
+          "note": "没有独立文件。解码器的 12 在通道独立模式下将每个隐藏向量投影为一个数值，再恢复变量维。",
+          "records": [
+            {
+              "name": "通道独立输出投影",
+              "description": "通道独立模式下使用 Linear 将 d_model 特征投影为单个变量值，并恢复为批次、预测长度和输出变量形状。",
+              "source_location": "Model.__init__.projection_layer / Model.future_multi_mixing",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postprocessing/denorm_head",
+      "slot": "postprocessing",
+      "key": "denorm_head",
+      "title": "反归一化",
+      "origins": [
+        {
+          "model": "itransformer",
+          "numbers": [
+            11
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "Instance-statistics denormalization",
+              "description": "将预测结果逐变量乘回预处理阶段的标准差并加回均值，输出到原始数据尺度。",
+              "source_location": "iTransformer.py: Model.forecast",
+              "sub_dimension_11d": "output_denormalization"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            16
+          ],
+          "note": "装配器先截取预测窗口，16 再用 01 保存的统计量恢复尺度。",
+          "records": [
+            {
+              "name": "De-Normalization(mean/std restore)",
+              "description": "将标准化后的预测结果乘回标准差并加回均值，恢复原始量纲后输出。",
+              "source_location": "Nonstationary_Transformer.py:Model.forecast (dec_out = dec_out * std_enc + mean_enc)",
+              "sub_dimension_11d": "output_denormalization"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            10
+          ],
+          "note": "复用 02 保存的统计量，启用仿射变换时还会读取同一组权重与偏置。",
+          "records": [
+            {
+              "name": "可逆实例反归一化",
+              "description": "将预测输出乘以各变量保存的标准差并加回均值，从而恢复到原始数据尺度。",
+              "source_location": "RevIN.forward（mode='denorm'）、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "output_denormalization"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            15
+          ],
+          "note": "使用第零尺度保存的统计量恢复融合后的预测。",
+          "records": [
+            {
+              "name": "实例归一化反演",
+              "description": "使用第零尺度的 Normalize 层执行 denorm，将融合后的预测恢复到输入序列的原始数值尺度。",
+              "source_location": "Model.forecast",
+              "sub_dimension_11d": "output_denormalization"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            14
+          ],
+          "note": "14 先截取预测窗口，再恢复原始尺度。",
+          "records": [
+            {
+              "name": "预测输出反归一化",
+              "description": "使用预处理阶段保存的逐变量均值和标准差对预测结果进行逆标准化，恢复原始数值尺度。",
+              "source_location": "TimesNet.py::Model.forecast",
+              "sub_dimension_11d": "output_denormalization"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postprocessing/dual_branch_recon",
+      "slot": "postprocessing",
+      "key": "dual_branch_recon",
+      "title": "双分支预测重构",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            13
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "seasonal_trend_output_fusion",
+              "description": "将解码器产生的季节分支预测与逐步累计的趋势分支预测逐元素相加，重建最终的长期预测序列。",
+              "source_location": "Autoformer.py: Model.forecast",
+              "sub_dimension_11d": "output_fusion"
+            }
+          ]
+        },
+        {
+          "model": "dlinear",
+          "numbers": [
+            6
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "Seasonal-Trend Forecast Fusion",
+              "description": "将季节分支和趋势分支的预测结果逐元素相加以重建最终预测序列，不执行反归一化。",
+              "source_location": "DLinearBackbone.forward",
+              "sub_dimension_11d": "output_reconstruction"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            9
+          ],
+          "note": "季节和趋势预测相加后，在 09 中截取最终预测窗口。",
+          "records": [
+            {
+              "name": "Seasonal-trend reconstruction",
+              "description": "将解码器输出的季节分支与趋势分支逐元素相加，融合形成完整预测序列。",
+              "source_location": "FEDformer.py: Model.forecast",
+              "sub_dimension_11d": "dual_branch_fusion"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            13
+          ],
+          "note": "文件归入解码器。关闭通道独立时将主预测与 04 的趋势经回归后的结果相加，开启时透传。",
+          "records": [
+            {
+              "name": "残差双分支重建",
+              "description": "非通道独立模式下，将主预测分支与历史残差经线性映射得到的回归分支相加，形成融合预测。",
+              "source_location": "Model.out_projection / Model.__init__.out_res_layers / Model.__init__.regression_layers",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postprocessing/linear_head",
+      "slot": "postprocessing",
+      "key": "linear_head",
+      "title": "线性预测头",
+      "origins": [
+        {
+          "model": "autoformer",
+          "numbers": [
+            12
+          ],
+          "note": "对季节分支归一化后投影，趋势分支另行累加。",
+          "records": [
+            {
+              "name": "seasonal_output_linear_projection",
+              "description": "通过共享的线性层将最终季节性解码表示投影到 c_out 维输出空间。",
+              "source_location": "Autoformer.py: Decoder(... projection=nn.Linear(...)); Autoformer_EncDec.py: Decoder.forward",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        },
+        {
+          "model": "crossformer",
+          "numbers": [
+            10,
+            11
+          ],
+          "note": "两份文件均归入解码器。每层的 10 预测片段，11 累加各层预测并重排，最后由 12 截取预测窗口。",
+          "records": [
+            {
+              "name": "片段线性预测投影",
+              "description": "每个解码层通过共享线性层将 d_model 表示投影为 seg_len 个预测点，并累加各解码层的预测后重排为最终预测序列。",
+              "source_location": "layers/Crossformer_EncDec.py: DecoderLayer.linear_pred/forward; Decoder.forward",
+              "sub_dimension_11d": "prediction_projection_head"
+            }
+          ]
+        },
+        {
+          "model": "fedformer",
+          "numbers": [
+            8
+          ],
+          "note": "08 投影季节表示，截取预测窗口在 09 中完成。",
+          "records": [
+            {
+              "name": "Shared linear prediction projection",
+              "description": "通过一个带偏置的线性层将解码器隐状态投影到输出变量维度，并最终截取最后 pred_len 个时间步作为预测结果。",
+              "source_location": "layers/Autoformer_EncDec.py: Decoder projection=nn.Linear(configs.d_model, configs.c_out, bias=True)",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        },
+        {
+          "model": "informer",
+          "numbers": [
+            17
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "共享线性预测投影头",
+              "description": "Decoder 在各解码层之后通过时间位置共享的 nn.Linear(d_model, c_out) 将隐藏表示投影为预测变量，并截取最后 pred_len 个位置作为长期预测输出。",
+              "source_location": "Transformer_EncDec.py::Decoder.forward projection; Informer.py::Model.__init__ decoder",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        },
+        {
+          "model": "itransformer",
+          "numbers": [
+            10
+          ],
+          "note": "计划称为通道独立预测头。每个变量共享同一线性投影，额外的时间标记 Token 随后被裁去。",
+          "records": [
+            {
+              "name": "Shared linear forecast projection",
+              "description": "使用在各变量 token 间共享的线性层，将每个 d_model 维 token 投影为 pred_len 维未来序列，随后恢复为变量优先的时间序列布局并截取预测区间。",
+              "source_location": "iTransformer.py: Model.projection and Model.forecast",
+              "sub_dimension_11d": "prediction_head"
+            }
+          ]
+        },
+        {
+          "model": "nonstationary_transformer",
+          "numbers": [
+            15
+          ],
+          "note": "",
+          "records": [
+            {
+              "name": "SharedLinearProjection",
+              "description": "解码输出经一层共享线性层投影到 c_out 维变量空间。",
+              "source_location": "Transformer_EncDec.py:Decoder(projection=nn.Linear(d_model, c_out, bias=True))",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        },
+        {
+          "model": "patchtst",
+          "numbers": [
+            9
+          ],
+          "note": "先展平每个变量的片段特征，再投影到预测长度。",
+          "records": [
+            {
+              "name": "共享扁平化线性预测头",
+              "description": "展平每个变量的全部 Patch Token 特征，并通过默认配置下跨变量共享的线性层直接投影到预测长度。",
+              "source_location": "FlattenHead、PatchTSTBackbone.forward",
+              "sub_dimension_11d": "prediction_projection_head"
+            }
+          ]
+        },
+        {
+          "model": "timemixer",
+          "numbers": [
+            12
+          ],
+          "note": "文件归入解码器。12 的 predict_layers 为各尺度分别学习历史长度到预测长度的线性投影。",
+          "records": [
+            {
+              "name": "尺度时间线性预测头",
+              "description": "各尺度分别使用 Linear 将历史时间维投影到 pred_len，生成对应尺度的未来预测序列。",
+              "source_location": "Model.__init__.predict_layers / Model.future_multi_mixing",
+              "sub_dimension_11d": "prediction_projection"
+            }
+          ]
+        },
+        {
+          "model": "timesnet",
+          "numbers": [
+            13
+          ],
+          "note": "13 投影到输出变量，截取预测窗口在 14 中完成。",
+          "records": [
+            {
+              "name": "共享线性预测头",
+              "description": "使用 d_model 到 c_out 的共享线性层将编码表示投影回输出变量空间，随后在 forward 中截取 pred_len 个预测点。",
+              "source_location": "TimesNet.py::Model.__init__ 中 self.projection，TimesNet.py::Model.forecast",
+              "sub_dimension_11d": "prediction_head"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postprocessing/multiscale_future_mix",
+      "slot": "postprocessing",
+      "key": "multiscale_future_mix",
+      "title": "多尺度预测求和",
+      "origins": [
+        {
+          "model": "timemixer",
+          "numbers": [
+            14
+          ],
+          "note": "14 将各尺度预测堆叠后直接沿尺度维求和，没有可学习的融合权重。",
+          "records": [
+            {
+              "name": "多尺度预测融合",
+              "description": "将各尺度生成的未来预测堆叠后沿尺度维求和，融合不同分辨率的未来信息。",
+              "source_location": "Model.forecast",
+              "sub_dimension_11d": "multiscale_reconstruction"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "receipts": {
+    "dlinear_expansion.json": "95d18919514dc9fd927e61f47af9c5dcdd5ff435baf92457c2192eb92525c5ad",
+    "timesnet_expansion.json": "36df008f9ccabb311cf97a3781322a245689b1180a347d35acfc651fd4d90c20",
+    "patchtst_expansion.json": "c4df0ba347c5a5969fec486d145bbe7f403e871f6672a70e11994193bac06107",
+    "nonstationary_transformer_expansion.json": "046740456c03d5ec65899326101b266cb4d804c5b783e05632f523533f3fb3ce",
+    "itransformer_expansion.json": "aede412ec2d804e1532f05658cefc1cc0a26606e50aecb5993484f9eeb4a62dd",
+    "fedformer_expansion.json": "deeb24bc9bcf78ba3877de956fb4534bbaf53a3916bf3d1e398101911ffad137",
+    "timemixer_expansion.json": "c199b5f3c37454a9756c8159395113e75ddfdcb2ec78d0ca5c47571473377ac0",
+    "tier2_llm_audit_summary.json": "dbe8c9c85dfbc4b6be0c0ea49e10581527ab6e07874d2e752d9a2509545fb93d",
+    "crossformer_expansion.json": "ee35e18db1b18616d963305dc92e5369d4c9906de66d7bd111831030d2ad3fb4",
+    "informer_expansion.json": "82331bfe98a096bb0db5e31b494532f9be8e2d26b3b5722a44b9cb6d2a4a4fe7",
+    "autoformer_expansion.json": "5259e1109675513c5df5cf0314917f090a6df43ca52ea8169bc90a905cbdc3f3",
+    "tier2_fine_equiv_summary.json": "7e405a2af2e13880cd00e6005cd4725bc54f9ad1e71af568dab7966e54d74cb2"
+  },
+  "generators": {
+    "export_tier.py": "6345473cccb1a154137e2134f2326dc308262f596584518ee4491fb539342a2b",
+    "tier_native.py": "005fbda2512b2fe28053320d2b185b94858d2470bb9f7fa6e18599503f205979",
+    "tier_links.py": "eed909e42aec7687c4a7e2ba142a79c35be5ea8a36126d1c440cd5fc1e1fa45a",
+    "tier_local.py": "96a605f5a9f0486cfc7844b5041accdd8f3c318d1543282567a99f32d9517fdb",
+    "tier_assembly.py": "7df04dd6f99979cd8f85fff7a7804734ce774c76a48afecb45a960187911719f",
+    "focus.py": "27272f96f34804a5df5855ffe23bf2dc006005c71f7075e768606df1fafa61fa"
+  },
+  "manifests": {
+    "dlinear": "c200ea729f413ea0b59dd8e97d7b8fcc6e752004d1fca50565f84738d9f6a00b",
+    "patchtst": "aa9fe0de837ccb35dbee6233eb50ff61a34345b5bea582621f390facd037b8e8",
+    "autoformer": "641c1820a7de2e8909365d76b20e82882b0e38191d824fb17949729eae468009",
+    "timesnet": "7185a68b37581fc2dada72a13b2cbac034ab8fef1ae648c0b42b08cd1fb96f57",
+    "timemixer": "8e4a61f1e9fff7489e8b267bc19a2473f1e74020f997f7487255f24c00599a3d",
+    "itransformer": "9ea56759944d182c338e4865f9adc04f17000d960ebf3064c8d2b8547282cb63",
+    "nonstationary_transformer": "4bebdb811c13970c2638813bb8b1f8dce8d23c3c6426892e7bd55d483cdda496",
+    "informer": "ec9346124d1ae184a0f56d8d39c7472becd36eba0234106669d981c250cdaacc",
+    "fedformer": "6107b87cb936b6a8635f9b006d20c05cea728bf3858f5f80b71b58680b87917e",
+    "crossformer": "0ef4d165a15800ce9c08edcec58eea89e02086a2f3170232267f18b733d4fdf4"
+  }
+}

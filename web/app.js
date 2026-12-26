@@ -57,7 +57,7 @@ function hashFor(path,extras={}){
 }
 const replace=url=>history.replaceState(history.state,'',url);
 function go(url,from=null){history.pushState({from},'',url);route()}
-function poolLink(){return hashFor('pool',lastFocus?{selected:lastFocus,at:state.at}:{})}
+function poolLink(){return hashFor('archive',lastFocus?{selected:lastFocus,at:state.at}:{})}
 function enter(id,params={}){
   saved[getView()]=scrollY;
   lastFocus=id;
@@ -89,7 +89,7 @@ function tabs(){
 function renderPool(){
   document.title='组件池 · TSCOMP';
   current=null;main.removeAttribute('tabindex');
-  main.innerHTML='<section class="layout"><aside><h2>'+ic('stack')+'来源模型</h2><div id="models"></div></aside><section class="results"><div class="title"><h1>组件池 <small id="total"></small></h1>'+tabs()+'</div>'+
+  main.innerHTML='<section class="layout"><aside><h2>'+ic('stack')+'来源模型</h2><div id="models"></div></aside><section class="results"><a class="backCurrent" href="#pool">← 返回二级组件池</a><div class="title"><h1>旧版组件池 <small id="total"></small></h1>'+tabs()+'</div>'+
     '<div class="filters"><label class="query">'+ic('search')+'<input id="q" type="search" autocomplete="off" aria-label="搜索组件" placeholder="搜索名称、职责、论文或 #编号" value="'+esc(state.q)+'"></label>'+
     select('model',{'':'全部模型',...Object.fromEntries(models)},state.model,'模型')+
     select('batch',{'':'全部批次',coarse:'十模型粗拆',af13:'历史拆解'},state.batch,'批次')+
@@ -202,7 +202,7 @@ function loadPack(key){
     const s=document.createElement('script');
     s.onload=()=>resolve(window.packs[key]);
     s.onerror=()=>{promises.delete(key);s.remove();reject(Error('资源加载失败'))};
-    s.src=data.packs[key];document.head.append(s);
+    s.src=data.packs[key]||data.tier.packs[key];document.head.append(s);
   }));
   return promises.get(key);
 }
@@ -393,6 +393,13 @@ async function route(){
   if($('#zoom').open)$('#zoom').close();
   const [path,q]=location.hash.slice(1).split('?');
   state=Object.fromEntries(new URLSearchParams(q||''));
+  const archiveBookmark=path==='pool'&&!state.set&&(state.batch||byID.has(state.selected)||/^#\d+$/.test(state.q||''));
+  if(path!=='archive'&&!path.startsWith('item/')&&!archiveBookmark){
+    current=null;
+    return tierUI.route(path,state,token);
+  }
+  main.className='';
+  delete main.dataset.origin;delete main.dataset.number;
   const id=path.startsWith('item/')?path.slice(5):null;
   if(!id){
     lastFocus=byID.has(state.selected)?state.selected:'';
@@ -455,6 +462,7 @@ document.addEventListener('click',async ev=>{
     try{await navigator.clipboard.writeText(location.href);toast('已复制当前定位链接')}
     catch{window.prompt('复制定位链接',location.href)}
   }
+  else if(main.classList.contains('tier'))return;
   else if('back' in a)back();
   else if(a.locate){if(a.locate==='tree')delete state.depth;state.view=a.locate;replace(poolLink());route()}
   else if(a.point)setSite(a.point,!!el.closest('#paper'));
@@ -500,6 +508,7 @@ document.addEventListener('click',async ev=>{
 });
 window.addEventListener('keydown',ev=>{
   if(dialog.open)return;
+  if(main.classList.contains('tier'))return tierUI.keyboard(ev);
   if(ev.key==='Escape'&&current)back();
   if(!current&&ev.key==='/'&&!ev.ctrlKey&&!ev.metaKey&&document.activeElement.tagName!=='INPUT'){ev.preventDefault();$('#q').focus()}
 });

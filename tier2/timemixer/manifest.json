@@ -1,0 +1,739 @@
+{
+  "model": "timemixer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "多尺度下采样",
+      "name": "MultiScaleDownsamplingComponent",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_multiscale_downsample.py",
+      "lines": [
+        5,
+        44
+      ],
+      "alias": "multiscale_downsample",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pool",
+          "marks"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "down"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "历史 [B,L,C] 和可选时间标记",
+        "保留原尺度，换轴后逐级采样",
+        "最大池化、均值池化或步幅卷积",
+        "时间标记按相同步长切片",
+        "输出各尺度序列和可选标记列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "逐尺度标准化",
+      "name": "MultiScaleSeriesNormalizationComponent",
+      "slot": "preprocessing",
+      "file": "sub_02_pre_series_normalization.py",
+      "lines": [
+        62,
+        85
+      ],
+      "alias": "series_normalization",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "norm"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "各尺度输入 [B,Lᵢ,C]",
+        "逐尺度计算时间均值与标准差",
+        "启用时标准化再做仿射变换",
+        "禁用时保留原值，仍记录状态",
+        "输出序列列表和各尺度状态"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "多尺度通道重排",
+      "name": "ChannelOrganizationComponent",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_channel_organization.py",
+      "lines": [
+        5,
+        33
+      ],
+      "alias": "channel_indep_or_channel_dependent",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "fold"
+        ],
+        "steps": [
+          5
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "多尺度数值与可选时间标记",
+        "独立模式换轴为 [B·C,Lᵢ,1]",
+        "标记按批次整组重复 C 次",
+        "联合模式保持原布局",
+        "输出数值列表与可选标记列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "按通道模式分解",
+      "name": "PreprocessingMovingAverageDecompositionComponent",
+      "slot": "preprocessing",
+      "file": "sub_04_pre_ma_decomposition.py",
+      "lines": [
+        29,
+        44
+      ],
+      "alias": "ma_decomp",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "fold"
+        ],
+        "steps": [],
+        "regions": [],
+        "note": "通道独立时只传递原值。原版图标出分支入口，移动平均仅用于通道混合配置。"
+      },
+      "nodes": [
+        "s04"
+      ],
+      "steps": [
+        "输入多尺度数值列表",
+        "联合模式各尺度做端点复制和均池",
+        "趋势取均值，季节取残差",
+        "输出双列表，独立时原值与 None"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "数值卷积嵌入",
+      "name": "ConvolutionalValueTokenizationComponent",
+      "slot": "embedding_tokenization",
+      "file": "sub_05_emb_conv_wo_pos.py",
+      "lines": [
+        51,
+        64
+      ],
+      "alias": "conv_wo_pos",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "单尺度序列，通道为 1 或 C",
+        "交换时间轴和通道轴",
+        "宽 3 环形卷积，不叠加位置表",
+        "换回并输出 [B′,Lᵢ,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "时间嵌入与失活",
+      "name": "TimestampEmbeddingAndDropoutComponent",
+      "slot": "embedding_tokenization",
+      "file": "sub_06_emb_timestamp_embed.py",
+      "lines": [
+        61,
+        77
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "emb"
+        ],
+        "steps": [
+          3,
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "单尺度数值与可选时间标记",
+        "timeF 用线性投影",
+        "否则将日历字段嵌入相加",
+        "与数值相加，无标记则跳过",
+        "Dropout",
+        "输出 [B,L,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "逐尺度季节趋势分解",
+      "name": "PDMDecompositionComponent",
+      "slot": "encoder",
+      "file": "sub_07_enc_pdm_decomposition.py",
+      "lines": [
+        65,
+        73
+      ],
+      "alias": "ma_decomp_or_dft_decomp",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pdm"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [
+          "dec"
+        ],
+        "note": "分解方法由配置二选一。当前原版图展示移动平均路径。"
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "输入编码列表与块号",
+        "均池模式取移动均值和残差",
+        "频域模式沿时间做 rFFT",
+        "首个样本幅值清零，末维取前 K",
+        "用全局最小阈值筛频再逆变换",
+        "输出季节与趋势列表，和为原值"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "双路特征混合",
+      "name": "PDMChannelFeatureMixingComponent",
+      "slot": "encoder",
+      "file": "sub_08_enc_cross_var_mix.py",
+      "lines": [
+        5,
+        28
+      ],
+      "alias": "cross_var_mix",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pdm"
+        ],
+        "steps": [],
+        "regions": [],
+        "note": "通道独立时跳过跨通道混合。原版图标出可选操作所在的 PDM。"
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "季节列表、趋势列表与块号",
+        "联合模式共享同一前馈层",
+        "两次线性变换，中间用 GELU",
+        "独立模式原样返回",
+        "输出两路同形列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "季节项由细到粗",
+      "name": "MultiScaleSeasonMixingComponent",
+      "slot": "encoder",
+      "file": "sub_09_enc_multiscale_season_mixing.py",
+      "lines": [
+        48,
+        56
+      ],
+      "alias": "pdm_multiscale_mix",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pdm"
+        ],
+        "steps": [
+          2,
+          4
+        ],
+        "regions": [
+          "s"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "输入季节列表与块号",
+        "保留最细尺度，逐级缩短时间轴",
+        "时间轴线性投影、GELU、再投影",
+        "换回后加到相邻尺度，继续传递",
+        "输出由细到粗的季节列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "趋势项由粗到细",
+      "name": "MultiScaleTrendMixingComponent",
+      "slot": "encoder",
+      "file": "sub_10_enc_multiscale_trend_mixing.py",
+      "lines": [
+        50,
+        58
+      ],
+      "alias": "pdm_multiscale_mix",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pdm"
+        ],
+        "steps": [
+          3,
+          4
+        ],
+        "regions": [
+          "t"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10"
+      ],
+      "steps": [
+        "输入趋势列表与块号",
+        "反转列表，从最粗尺度逐级扩展",
+        "时间轴线性投影、GELU、再投影",
+        "换回后加到相邻尺度，继续传递",
+        "反转回原顺序，输出趋势列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "季节趋势残差融合",
+      "name": "PDMRecombinationComponent",
+      "slot": "encoder",
+      "file": "sub_11_enc_pdm_recombination.py",
+      "lines": [
+        24,
+        32
+      ],
+      "alias": "pdm_recombination",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pdm"
+        ],
+        "steps": [
+          5,
+          6
+        ],
+        "regions": [
+          "ff"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "原始、季节、趋势列表与块号",
+        "同尺度季节项与趋势项相加",
+        "线性变换、GELU、线性回投",
+        "加回同尺度原始输入",
+        "保留原长的前缀",
+        "输出融合后的编码列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "逐尺度预测",
+      "name": "MultiScaleFuturePredictionComponent",
+      "slot": "decoder",
+      "file": "sub_12_dec_multiscale_prediction.py",
+      "lines": [
+        5,
+        38
+      ],
+      "alias": "multiscale_future_dec",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "predict",
+          "proj"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "p"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "输入批大小及各尺度编码",
+        "各尺度换轴后独立投影 Lᵢ → P",
+        "换回 [B′,P,D]",
+        "独立模式再投影至 1 维并重排",
+        "得到 [B,P,C_out]，联合模式保留 D",
+        "输出各尺度预测列表"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 13,
+      "title": "多尺度趋势回加",
+      "name": "DualBranchResidualReconstructionComponent",
+      "slot": "decoder",
+      "file": "sub_13_dec_dual_branch_reconstruction.py",
+      "lines": [
+        5,
+        36
+      ],
+      "alias": "dual_branch_recon",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "predict"
+        ],
+        "steps": [],
+        "regions": [],
+        "note": "通道独立时跳过趋势支路重构。原版图标出相应预测位置。"
+      },
+      "nodes": [
+        "s13"
+      ],
+      "steps": [
+        "解码与趋势列表，独立模式直返",
+        "联合模式将解码特征投影至输出维",
+        "趋势换轴后做两次时间投影",
+        "长度 Lᵢ → Lᵢ → P 后换回",
+        "同尺度两路相加",
+        "输出预测列表 [B,P,C_out]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 14,
+      "title": "跨尺度求和",
+      "name": "MultiscalePredictionAggregationComponent",
+      "slot": "postprocessing",
+      "file": "sub_14_post_multiscale_aggregation.py",
+      "lines": [
+        5,
+        10
+      ],
+      "alias": "multiscale_future_mix",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "sum"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [
+          "sum"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s14"
+      ],
+      "steps": [
+        "输入各尺度预测 [B,P,C]",
+        "沿新增末轴堆叠 [B,P,C,S]",
+        "沿尺度轴求和",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 15,
+      "title": "原尺度反归一化",
+      "name": "DenormalizationHeadComponent",
+      "slot": "postprocessing",
+      "file": "sub_15_post_denorm_head.py",
+      "lines": [
+        5,
+        27
+      ],
+      "alias": "denorm_head",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "B"
+        ],
+        "nodes": [
+          "denorm"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s15"
+      ],
+      "steps": [
+        "预测 [B,P,C] 和归一化状态",
+        "读取尺度 0，未启用时直接返回",
+        "可选减偏置并除以 (权重 + ε²)",
+        "乘标准差并加均值",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "b4d2c46483053d2a867a36fd4a507f0ed23da5019ed3c43792c1695c4c665c75",
+    "code/sub_01_pre_multiscale_downsample.py": "9343f4427b2816af7efb898de9b44b44dc80aa86a52c499c03da22db17cb5b1c",
+    "code/sub_02_pre_series_normalization.py": "bf727ff38f68802826a6c494c44e33cb7c570715262f6cd30d65f49107482278",
+    "code/sub_03_emb_channel_organization.py": "07e52745956481699479496b3f032a59a5ada1c33c839fce4acb488cd2268061",
+    "code/sub_04_pre_ma_decomposition.py": "cd8b4e474897ec19d36ab870564f2a1346530cb513d72a9cb7c239bbea223bc1",
+    "code/sub_05_emb_conv_wo_pos.py": "6b56a56978785b564fa8c585c54851661365bc8c6acc321ce6ba78bb40e3e20a",
+    "code/sub_06_emb_timestamp_embed.py": "01f869e6ef4a85fd6be1a76ba0c74b579e408d6dbb6fcece4f72905f988fa179",
+    "code/sub_07_enc_pdm_decomposition.py": "1371b1440f7073e3b434309ccff68005b5efa567be707c85f32c22236050365e",
+    "code/sub_08_enc_cross_var_mix.py": "83e19e2335f6cbe9abb9815a18f55b7cfaa37aabda2e140539a46652ba87c188",
+    "code/sub_09_enc_multiscale_season_mixing.py": "b05700208c521e83966278ca29073d1f8810aa3d367fadb11f19eae482872898",
+    "code/sub_10_enc_multiscale_trend_mixing.py": "b6bd514c6420b48eded250d1b4ca870a524db0b6b3d31b0f79d61f852290849e",
+    "code/sub_11_enc_pdm_recombination.py": "99ff56442d4539f69cefe27b37ec5c2346740d32f60e79d9ca94d5918a309465",
+    "code/sub_12_dec_multiscale_prediction.py": "cd9b48a913c6a8045d978cb797a7d74956ed1b29d69cad3910751a2b78ff7da7",
+    "code/sub_13_dec_dual_branch_reconstruction.py": "55154bb76337fdce7b4b84119bcb398121476ad6c1fa0b7515decf5d485575ad",
+    "code/sub_14_post_multiscale_aggregation.py": "a96539bb47999c0ab1a362224cba2b0f293ed4dcd5dea583c8cae441f6ba49af",
+    "code/sub_15_post_denorm_head.py": "8f245df047546773b01d50aaa44e9e9056c1bfd8d3fb5f6fe1b0c25144fed349",
+    "figures/assembled.svg": "14c8f3986bb476da03c90bd8972453009811265b81ddaa3c7f24591db057c460",
+    "figures/s01.svg": "76a2ea13b48b465eb53e4f7af18c0d70bb99135d5778dedc22b7777e4f847c93",
+    "figures/s02.svg": "35f4f312947e58689760b98c0f5447b128ef43ed50887470c763d4d162b69de9",
+    "figures/s03.svg": "0d642d50e05dbfc4176aa242d63f6186d7ad8b8f3690220d7d09b017f8978d36",
+    "figures/s04.svg": "d201b68d7c925ab6499db4272331d81daccef6d4e90192644be850f0832b2180",
+    "figures/s05.svg": "e3f04c89226ff293b4816a113532aa9d48da2e33a7705af0d44bec2d4e27abd2",
+    "figures/s06.svg": "5de13433a31344e7fbefbe09a0f5deca6e56e60ba2dbbb65d1ffaa89ad2f0fb7",
+    "figures/s07.svg": "8a4ca6042c26fbfb425feab38388253a70a4199511d4358c3ccc80cf9762acf2",
+    "figures/s08.svg": "cd9f0053ae68a74927b47c52d7c60975fcc236ddbace16e447e506caef4685e6",
+    "figures/s09.svg": "99c3aef3e20391bec827cbc80bd13e1b57e8f0e2dc5c9bc41f66565aa780db9c",
+    "figures/s10.svg": "00d9e61b9471b4b6dc63e7db64cc66f18210c391c1ff38d065a427799575a99e",
+    "figures/s11.svg": "80cdd427066a96e9438c2713098dd5923ca0b8551f9dee5ea69740ba7edc23ed",
+    "figures/s12.svg": "a657452ed95bf67bb43c65f4014657a6f49401eed259a34c288d9162dce17a7c",
+    "figures/s13.svg": "836b814ce131198be0b21466613f084f31ffd807293722a554f1f67e03ec1434",
+    "figures/s14.svg": "e0c3725ab13e94311a79aebee917ec1c9c5fb52faf9e4f257c63b7557a088dad",
+    "figures/s15.svg": "e57e3af9d5e05b27043b50590daa3051699bffb0300e96a6f09f39151d99bc22"
+  },
+  "plan_digest": "62362b91e39da96fab02746eea975a50f57edde8ec9aae238859dfd8037131f8",
+  "verify_digest": "5160550f0a8599fb3dae52c7cec1e970768db69ec604fe60236f3cd528a81e34"
+}

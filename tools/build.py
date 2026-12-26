@@ -9,13 +9,14 @@ import re
 import subprocess
 from validate import validate
 from levels import landmarks
+from tier import load_tier, build_tier
 
 ROOT = Path(__file__).resolve().parents[1]
 
 def encode(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(',', ':'), allow_nan=False).replace('<',r'\u003c')
 
-def build(manifests,out):
+def build(manifests,out,tiers):
     out=out.resolve()
     if out == ROOT or (out.exists() and any(e.name not in {'assets','index.html','.nojekyll'} for e in out.iterdir())):
         raise ValueError('Choose a dedicated site output directory')
@@ -49,9 +50,10 @@ def build(manifests,out):
             summary.update(model=m['model'],title=m['name'],batch=m['batch'],folder=folder,pack=key,
                            paper=m['paper']['title'],locations=sum(x['layers'] for x in d['sites']))
             index['rows'].append(summary)
+    index['tier']=build_tier(*tiers,emit,encode)
     web=ROOT/'web'
     html=(web/'index.html').read_text(encoding='utf8')
-    for filename in ('app.js','style.css','logo.svg'):
+    for filename in ('app.js','tier.js','style.css','tier.css','logo.svg'):
         src=web/filename
         url=emit(src.stem,src.suffix[1:],src.read_text(encoding='utf8'))
         html=html.replace('%%'+filename+'%%',url)
@@ -62,7 +64,8 @@ def build(manifests,out):
     for old in assets.iterdir():
         if old.is_file() and old not in used and re.search(r'\.[0-9a-f]{16}\.(?:js|css|svg|png)$',old.name):
             old.unlink()
-    print('Built',len(index['rows']),'definitions at',out)
+    print('Built',len(index['tier']['groups']),'mechanisms,',len(index['tier']['rows']),
+          'implementations and',len(index['rows']),'archived definitions at',out)
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser()
@@ -71,4 +74,5 @@ if __name__=='__main__':
     args=ap.parse_args()
     if not __debug__:sys.exit('Run validation without Python optimization')
     bundles=validate(ROOT)
-    if args.out or not args.check:build(bundles,args.out or ROOT/'dist')
+    tiers=load_tier(ROOT,bundles)
+    if args.out or not args.check:build(bundles,args.out or ROOT/'dist',tiers)

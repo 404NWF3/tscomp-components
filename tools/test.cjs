@@ -221,7 +221,7 @@ async function verifyPaper(page, model, paper) {
 }
 
 async function verifyUnits(page, base, index, definitions) {
-  await page.goto(base+'#pool?view=tree');
+  await page.goto(base+'#archive?view=tree');
   await page.waitForSelector('#items .branch');
   const parents = index.rows.filter(row=>row.units?.length);
   assert.equal(parents.length,44);
@@ -306,7 +306,7 @@ async function verifyRecovery(page, base, index) {
   const bundle=new URL(index.packs['coarse-patchtst'],base);
   await page.route(bundle.href,route=>route.abort(),{times:1});
   // Reload the pool first to clear the application's in-memory bundle map.
-  await page.goto(base+'#pool');
+  await page.goto(base+'#archive');
   await page.reload();
   await page.goto(base+'#item/'+id);
   await page.click('[data-retry]');
@@ -318,7 +318,7 @@ async function verifyMobile(page, base) {
   await page.setViewportSize({width:390,height:844});
   const fits = async () => assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
                                   'Horizontal page overflow at '+page.url());
-  await page.goto(base+'#pool');
+  await page.goto(base+'#archive');
   await page.waitForSelector('#total');
   await fits();
   await page.click('[data-view=tree]');
@@ -355,10 +355,13 @@ async function main() {
       failures.push('Unexpected request: '+u.href);
       return route.abort();
     });
-    await page.goto(base);
+    await page.goto(base+'#archive');
     await page.waitForSelector('#items table');
     const index=JSON.parse(await page.textContent('#index'));
     assert.equal(Object.keys(index.packs).length,11);
+    await require('./test-tier.cjs')(page,base,index);
+    await page.goto(base+'#archive');
+    await page.waitForSelector('#items table');
     await verifyPool(page);
     await verifyExample(page);
     await verifyInventory(page,base,index);

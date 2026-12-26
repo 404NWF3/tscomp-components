@@ -1,0 +1,505 @@
+{
+  "model": "patchtst",
+  "rows": [
+    {
+      "number": 1,
+      "title": "输入特征投影",
+      "name": "LinearFeatureToChannelProjection",
+      "slot": "embedding_tokenization",
+      "file": "sub_01_emb_linear_projection.py",
+      "lines": [
+        5,
+        13
+      ],
+      "alias": "linear_projection",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入特征 [B,L,D]",
+        "逐时间步 Linear D → C",
+        "输出通道序列 [B,L,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "可逆实例归一化",
+      "name": "RevINInstanceNormalization",
+      "slot": "preprocessing",
+      "file": "sub_02_pre_revin.py",
+      "lines": [
+        5,
+        62
+      ],
+      "alias": "revin",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "norm"
+        ],
+        "steps": [
+          2,
+          3,
+          4
+        ],
+        "regions": [
+          "n"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "输入 x [B,L,C] 和模式",
+        "正向以均值或末值为基准",
+        "减基准，除以 √(总体方差 + ε)",
+        "按配置再做逐通道仿射变换",
+        "逆向需已有 _runtime_state",
+        "可选逆仿射，再乘标准差加基准",
+        "正向返回序列和统计量字典",
+        "逆向仅返回还原序列"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "末值复制填充",
+      "name": "ReplicateTailPadding",
+      "slot": "preprocessing",
+      "file": "sub_03_pre_seg_padding.py",
+      "lines": [
+        6,
+        20
+      ],
+      "alias": "seg_padding",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "patch"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "输入 [B,C,L]",
+        "补长 p = 片长 − 步长",
+        "开启且 p > 0 时复制末值 p 次",
+        "输出补齐或原长序列 [B,C,L′]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "滑窗分片投影",
+      "name": "LinearPatchTokenization",
+      "slot": "embedding_tokenization",
+      "file": "sub_04_emb_patch_ci.py",
+      "lines": [
+        5,
+        22
+      ],
+      "alias": "patch_ci",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "patch"
+        ],
+        "steps": [
+          2,
+          3
+        ],
+        "regions": [
+          "p",
+          "e"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s04"
+      ],
+      "steps": [
+        "输入 [B,C,L′]",
+        "末轴 unfold，片长 K，步长 S",
+        "逐片 Linear K → D",
+        "输出 [B,C,N,D] 和片数 N"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "通道并入批次",
+      "name": "ChannelIndependentGrouping",
+      "slot": "embedding_tokenization",
+      "file": "sub_05_emb_channel_indep.py",
+      "lines": [
+        5,
+        13
+      ],
+      "alias": "channel_indep",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "patch"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [
+          "p"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "输入 [B,C,N,D]",
+        "合并批次 B 与通道 C",
+        "输出 [B·C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "可学习分片位置",
+      "name": "LearnedPatchPositionEncoding",
+      "slot": "embedding_tokenization",
+      "file": "sub_06_emb_timestamp_embed.py",
+      "lines": [
+        5,
+        13
+      ],
+      "alias": "timestamp_embed",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "pos"
+        ],
+        "steps": [
+          4
+        ],
+        "regions": [
+          "e"
+        ],
+        "note": "此处学习的是片段位置，不读取日历时间戳。"
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "输入 [B·C,N,D]",
+        "加上可学习位置表的前 N 行",
+        "输出 [B·C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "分片自注意力编码",
+      "name": "TransformerEncoderLayer",
+      "slot": "encoder",
+      "file": "sub_07_enc_transformer_attn.py",
+      "lines": [
+        6,
+        39
+      ],
+      "alias": "transformer_attn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc"
+        ],
+        "steps": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "regions": [
+          "a"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "分片词元 [B·C,N,D] 与可选掩码",
+        "逐层自注意力，Q、K、V 同源",
+        "Dropout、残差加与 LayerNorm",
+        "线性扩维、GELU 或 ReLU",
+        "Dropout、线性回投、Dropout",
+        "再加残差并做 LayerNorm",
+        "输出 [B·C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "解码透传",
+      "name": "NoOpDecoder",
+      "slot": "decoder",
+      "file": "sub_08_dec_no_op.py",
+      "lines": [
+        5,
+        12
+      ],
+      "alias": "no_op",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "enc",
+          "unfold"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": "原版在恢复通道前标出交接位置。拆解版先由装配器恢复通道，再将四维张量交给透传组件。"
+      },
+      "nodes": [
+        "s08"
+      ],
+      "steps": [
+        "输入 编码词元 [B,C,N,D]",
+        "原样返回输入",
+        "输出 编码词元 [B,C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "展平预测头",
+      "name": "FlattenLinearPredictionHead",
+      "slot": "postprocessing",
+      "file": "sub_09_post_linear_head.py",
+      "lines": [
+        5,
+        48
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "head"
+        ],
+        "steps": [
+          2,
+          3
+        ],
+        "regions": [
+          "h"
+        ],
+        "note": "恢复通道和预测后换轴由装配器完成，预测头只负责展平、投影与 Dropout。"
+      },
+      "nodes": [
+        "s09"
+      ],
+      "steps": [
+        "输入 [B,C,N,D]",
+        "每个变量展平 N × D",
+        "共享或逐变量 Linear → P",
+        "Dropout，独立模式再堆叠",
+        "输出 [B,C,P]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "显式状态反归一化",
+      "name": "RevINOutputDenormalization",
+      "slot": "postprocessing",
+      "file": "sub_10_post_denorm_head.py",
+      "lines": [
+        5,
+        26
+      ],
+      "alias": "denorm_head",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "inv"
+        ],
+        "steps": [
+          5
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s10"
+      ],
+      "steps": [
+        "预测 [B,P,C] 与统计量字典",
+        "权重和偏置都存在时逆仿射",
+        "乘以 state 中的标准差",
+        "有 last 加末值，否则加均值",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "51747b396be4466113f0297f968f3bf2cac45fa05d23859c02dc87e0278d98af",
+    "code/sub_01_emb_linear_projection.py": "fc9fdb9343f5bdf20f14b1a91bcb659f66610c123d50a7993b9e419b27cb8168",
+    "code/sub_02_pre_revin.py": "488db5aba2336078a053d1d09b2b295bf847076d993a789578eb01f14ee1403b",
+    "code/sub_03_pre_seg_padding.py": "fc30706b425697a38fa0c4c112a6e15d93ea46b29af2bf52ec8bc27e0543a88a",
+    "code/sub_04_emb_patch_ci.py": "5bbf27be2474b92c753fb4bdf21b103677dc8cc7507b5630507bea5542156b76",
+    "code/sub_05_emb_channel_indep.py": "516b27137038e85345e9f166e850415f60131392f4945557c9b22aaa6b0b1014",
+    "code/sub_06_emb_timestamp_embed.py": "64acf2b8ff38b63ba5ad52c530aa8de4420e748629956f6a5833d1da4023f8f3",
+    "code/sub_07_enc_transformer_attn.py": "aaee54d411e8d4d39f857ad051367f394a1c4f213cd497f893be1571a2525565",
+    "code/sub_08_dec_no_op.py": "7488508d59d9b2c196356076670e46c596dfd0367709fd424e30b487b03cda83",
+    "code/sub_09_post_linear_head.py": "d003c5eb68682fda73b654770f529f2e0e011a9b8a77ac9bd59122c9275ed486",
+    "code/sub_10_post_denorm_head.py": "93700da3eff9918d4d294557ca171a3cdf979b163a3554ca3bbd0de9a553ca04",
+    "figures/assembled.svg": "623e759e56470335599f213bda7f086b2f5011e48fc86dadc5073c73b046895b",
+    "figures/s01.svg": "8e3f86f685161952bfb86b30bcf6ff5a90ee9b6106ddedbd043d0da4c37586c8",
+    "figures/s02.svg": "9bacaf1c692688526b2c8634f88ff02042c55e62dfe9f199260c3ca48cb1e4c8",
+    "figures/s03.svg": "9c84e5443d9642d7204b9ad3d4ca3ba2be64e27792b4b9fbc8205c64d842c02a",
+    "figures/s04.svg": "c115f3558fa6556923681f1d7ab8da228a075c1a690aa2a8bbd0297d53c8ff01",
+    "figures/s05.svg": "92b4232b50822cc0f4b5f4f8bc2653b06e9f0207338ef4fbbf53409e8e77131b",
+    "figures/s06.svg": "efea94bfb732ac58092faeca7a404939f5d76d7fcbbf0e34590ebfb2f842f16f",
+    "figures/s07.svg": "4a21383f5b401e230de737d2f6a8cc0e48871817098f92608421f18b60557197",
+    "figures/s08.svg": "19f7d35a2687c2af2f871a9c100461873e7a95e53e7fb2d43fd40fe483e1a931",
+    "figures/s09.svg": "c6c1eb219020bc2753a36bb84e97a8a063c7cae56818d03c84d74a2a259e9795",
+    "figures/s10.svg": "b7626b60c29f215b5820af0392cd5716574cbd429a973184b34efbb0f29fa0f2"
+  },
+  "plan_digest": "d7cde6516f96ceffa3f0b19e09a91951bf24a48425378b5496bf1310868df9c6",
+  "verify_digest": "b0ab6e7b9b25c3cfc1a94d5009d5de2a2f0a6aac1aaff98aa2ac1bfca083c5dc"
+}

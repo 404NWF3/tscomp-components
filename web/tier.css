@@ -1,0 +1,86 @@
+.backCurrent{font-size:13px;margin-bottom:12px}
+.tier .catalog,.catalog nav,.tier .sourceTabs,.sourceTabs nav,.choice,.choice>div,.crosslinks,.origins,#positions:not([hidden]),.tier .children{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.catalog{margin-top:17px;border-bottom:1px solid var(--line);justify-content:space-between}
+.catalog nav{gap:21px}
+.catalog nav button{padding:8px 0 11px;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--gray)}
+.catalog nav button[aria-pressed=true]{color:var(--green);font-weight:650;border-color:var(--green)}
+.catalog b{font:550 12px var(--mono)}
+.catalog>a{font-size:12px;color:var(--gray)}
+.tier .filters{margin:17px 0 7px}
+.shared{display:flex;align-items:center;gap:5px;font-size:13px;color:#425967}
+.tier .meta{justify-content:space-between;gap:4px}
+.tier .meta [aria-expanded=true] .ic{transform:rotate(180deg)}
+.tier #models button span{width:100%;display:flex;justify-content:space-between;align-items:center;gap:9px}
+#rules{background:#edf6f3;padding:16px 20px;line-height:1.75;margin:0 0 15px;border-radius:9px;font-size:13px}
+#rules p{margin:6px 0}
+.tierTable{table-layout:fixed}
+.tierTable th:first-child{width:28%}
+.tierTable th:nth-child(2){width:13%}
+.tierTable th:nth-child(3){width:auto}
+.tierTable th:nth-child(4){width:15%}
+.tierTable th:last-child{width:30px}
+.tierTable th span{font-weight:400}
+.tierTable td{color:var(--ink);overflow-wrap:anywhere}
+.tierTable td:nth-child(4){font-size:12px;color:var(--gray)}
+.tierTable td:last-child{color:#899fa6}
+.tier .defLink{display:flex;align-items:start;flex-direction:column;gap:3px;color:var(--ink)}
+.tier .defLink:hover{color:var(--green);text-decoration:none}
+.tier .tinySlot{display:none}
+.tier .modelChip,.tier .leaf,.sourceTabs a,.pick a{font-size:12.5px;border:1px solid #d8e5e6;padding:4px 9px;border-radius:6px;color:#315563;background:#fafcfd;line-height:1.45;gap:6px}
+.tier .modelChip:hover,.tier .leaf:hover,.pick a:hover,.sourceTabs a:hover,.tier .preferred{border-color:#8abdb4;color:var(--green);background:#eaf6f2;text-decoration:none}
+.tier .origins,.tier .children{gap:6px}
+.tier .branch{padding-bottom:2px}
+.tier .branch[open]{padding-bottom:15px}
+.tier .levelhead,.tier .limb{grid-template-columns:clamp(132px,20%,180px) minmax(0,1fr)}
+.tier .leaf{background:white;padding:7px 11px;color:var(--ink);font-weight:500}
+.tier .leaf small{background:#eaf4f2;color:#296c62;font-size:11px;padding:1px 5px;border-radius:4px}
+.tier .parent button{gap:10px}
+.tier .sourceTabs{margin:17px 0;gap:12px;align-items:baseline}
+.sourceTabs b{font-size:14px}
+.sourceTabs small{margin-left:3px}
+.sourceTabs nav{flex:1}
+.sourceTabs a{background:white;font-size:14px;font-weight:550;padding:7px 14px}
+.sourceTabs a[aria-current=true]{background:var(--green);color:white;border-color:var(--green)}
+.sourceTabs .ic{width:15px}
+.tier .choice{padding:12px 16px;background:white;border:1px solid var(--line);border-radius:10px;gap:10px 15px;font-size:13px}
+.choice code{color:#4d6576;font-size:12px}
+.choice .fileLink{margin-left:auto;white-space:nowrap}
+.choice .pick a[aria-current=true],#positions button[aria-pressed=true]{border-color:#a0c2f4;background:#eaf2ff;color:#2156a3}
+.pick em{margin:0;color:inherit}
+.bindingNote,.crosslinks{font-size:13px;color:#47616f;margin-top:10px;line-height:1.7}
+.crosslinks a[aria-current=true]{font-weight:650;text-decoration:underline}
+.modelTreeLink{border:1px solid var(--line);padding:7px 10px;background:white;border-radius:8px;font-weight:500}
+.tier .metaDetails h3{margin:15px 0 0;font-size:14px}
+.tier .record a,.tier .metaDetails a{margin-top:12px}
+.tier .loc a{margin-right:22px}
+.tier #positions button{font-size:12px;padding:5px 9px}
+.tier .record>div{flex-wrap:wrap}
+.tier #model .nn-node.chosen>rect:first-of-type{stroke-width:3.3}
+.tier #focus svg{max-width:420px}
+@media(max-width:1080px){.tierTable th:nth-child(4),.tierTable td:nth-child(4){display:none}}
+@media(max-width:740px){
+ .tier .catalog{gap:5px}.catalog nav{gap:14px}.catalog nav button{font-size:12px;gap:5px}.catalog>a{font-size:11px}
+ .tier .filters{gap:7px 9px;margin:13px 0 5px}.tier .filters .plain{justify-self:end}
+ .tier #counts{width:auto}.tier .meta{font-size:12px;gap:4px}
+ .tier .meta .plain{padding-right:0;font-size:12px}
+ .tierTable th,.tierTable td{padding:12px 8px;vertical-align:top}
+ .tierTable :is(th,td):nth-child(2){display:none}
+ .tierTable :is(th,td):nth-child(3){display:table-cell}
+ .tierTable th:first-child{width:45%}
+ .tierTable th span{display:none}
+ .tier .tinySlot{display:block;margin-top:6px}
+ .tier .modelChip,.tier .leaf,.tier .pick a{font-size:12px;padding:5px 7px}
+ .tier .modelChip{white-space:normal}
+ .tier .sourceTabs{gap:6px;margin-top:12px}
+ .sourceTabs nav{flex:auto;gap:5px}
+ .sourceTabs a{font-size:12px;padding:6px 9px}
+ .choice{padding:9px 11px!important}
+ .choice .fileLink{margin:0}
+ .choice code{max-width:100%}
+ .tier .detailNav .actions{margin-left:0}
+ .tier .heading code{font-size:13px}
+ .tier .modelTreeLink{font-size:12px;padding:6px}
+ .tier .heading>div{width:100%}
+ .tier .record .status{margin-left:0}
+ .tier .record b{width:100%}
+}

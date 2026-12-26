@@ -1,0 +1,312 @@
+{
+  "model": "dlinear",
+  "rows": [
+    {
+      "number": 1,
+      "title": "输入特征投影",
+      "name": "LinearFeatureProjection",
+      "slot": "embedding_tokenization",
+      "file": "sub_01_emb_linear_projection.py",
+      "lines": [
+        5,
+        16
+      ],
+      "alias": "linear_projection",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "proj"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "输入特征 [B,L,D]",
+        "逐时间步 Linear D → C",
+        "输出通道序列 [B,L,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "移动平均分解",
+      "name": "MovingAverageSeriesDecomposition",
+      "slot": "preprocessing",
+      "file": "sub_02_pre_ma_decomp.py",
+      "lines": [
+        6,
+        21
+      ],
+      "alias": "ma_decomp",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "trend",
+          "season"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "输入 x [B,L,C]",
+        "首尾各复制 ⌊(k−1)/2⌋ 步",
+        "换轴池化，窗口 k，步长 1",
+        "换回得趋势 m，季节项 x − m",
+        "输出季节、趋势各 [B,L,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "分通道路由",
+      "name": "ChannelIndependentRouting",
+      "slot": "encoder",
+      "file": "sub_03_enc_channel_indep.py",
+      "lines": [
+        6,
+        16
+      ],
+      "alias": "channel_indep",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "s",
+          "t"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [],
+        "note": "原版先换轴，拆解版将每个变量取出并组成元组。两侧标的是进入线性层前的对应位置。"
+      },
+      "nodes": [
+        "s03",
+        "s03b"
+      ],
+      "steps": [
+        "季节、趋势各 [B,L,C]",
+        "两路各按通道 i 取 [:,:,i]",
+        "输出两个含 C 个 [B,L] 的元组"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "双路线性外推",
+      "name": "DualBranchTemporalLinear",
+      "slot": "encoder",
+      "file": "sub_04_enc_linear_temporal.py",
+      "lines": [
+        6,
+        60
+      ],
+      "alias": "linear_temporal",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "s",
+          "t"
+        ],
+        "steps": [
+          2,
+          3,
+          4
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s04",
+        "s04b"
+      ],
+      "steps": [
+        "两组逐通道序列 [B,L]",
+        "季节与趋势各用一组 L → P 投影",
+        "独立模式逐通道使用不同权重",
+        "共享模式堆为 [B,C,L] 再投影",
+        "输出两组逐通道预测 [B,P]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "解码透传",
+      "name": "DirectForecastDecoderNoOp",
+      "slot": "decoder",
+      "file": "sub_05_dec_no_op.py",
+      "lines": [
+        6,
+        13
+      ],
+      "alias": "no_op",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "s",
+          "t",
+          "add"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s05"
+      ],
+      "steps": [
+        "输入两个逐通道预测元组",
+        "不变换，直接返回 state",
+        "输出原有两组 [B,P] 预测"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "逐通道双路重构",
+      "name": "DualBranchReconstruction",
+      "slot": "postprocessing",
+      "file": "sub_06_post_dual_branch_recon.py",
+      "lines": [
+        6,
+        19
+      ],
+      "alias": "dual_branch_recon",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "add",
+          "out"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s06"
+      ],
+      "steps": [
+        "输入两组逐通道预测 [B,P]",
+        "逐通道相加季节与趋势",
+        "沿通道堆叠为 [B,C,P]",
+        "交换预测轴和通道轴",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "e2c708822f7d43e047fedd3376f7262c5e9e0ce262702bc822d803b23d3b5143",
+    "code/sub_01_emb_linear_projection.py": "93348f53ab3afb0f364cc1baa574c222637f2fec0f483c087b1e60d3baf01cfe",
+    "code/sub_02_pre_ma_decomp.py": "5beb442c4f359a508b0dedc412c88aad6db656ce1805b252f5de726500ac6f5d",
+    "code/sub_03_enc_channel_indep.py": "d683a2e40094f206142f0264f3b92cc16329e29ee84518610e74f4b575ec6b1f",
+    "code/sub_04_enc_linear_temporal.py": "0b9df74262a3071644122539a814b44075cc2a82d9b394086379442d51c19200",
+    "code/sub_05_dec_no_op.py": "446f702b191e62c29643c75e100f64be7c3decbeaec759fc4c57400b1c39a5c1",
+    "code/sub_06_post_dual_branch_recon.py": "362f4b992e39f98a6f53bd8ad52ab13569ccd5356ef4b802cc655fe232e1041a",
+    "figures/assembled.svg": "a31a7ef940bb3197ceacb3824cbb9be938288f10edec92e8d2b7de13f56601a8",
+    "figures/s01.svg": "8e3f86f685161952bfb86b30bcf6ff5a90ee9b6106ddedbd043d0da4c37586c8",
+    "figures/s02.svg": "6fbe3f10094d42c62a56f3ff4f1b11a2055b8afb6ba8dd7ad1eacb8677d1ed82",
+    "figures/s03.svg": "6c6feec2475afb79b8ce14ffd0266dea9a102bfdc3e085f30b9c419bd4972267",
+    "figures/s04.svg": "93d066ca27b0dea2433ef08867ed99c74f1f7fd14ab4a4c74f2fbb223a912cf0",
+    "figures/s05.svg": "3d498d5bc39953fb2c9bebebd90f6a9cea1925b6f78b0c979872c9b98e95a69a",
+    "figures/s06.svg": "08ea3298cb2f21ce2de87570cd5135e998c594846aa081004aded94a3293f9c7"
+  },
+  "plan_digest": "6f6d7da6935e617234bad903d7810cf34badf666707107e5d21eb4a1a2ffca2d",
+  "verify_digest": "a3c02eb1d65dc19f1d8b9f2f22a948d69388ae47a06c7cbbd646e8b19b0bb813"
+}

@@ -1,0 +1,648 @@
+{
+  "model": "crossformer",
+  "rows": [
+    {
+      "number": 1,
+      "title": "序列分段补齐",
+      "name": "SegmentPadding",
+      "slot": "preprocessing",
+      "file": "sub_01_pre_seg_padding.py",
+      "lines": [
+        6,
+        55
+      ],
+      "alias": "seg_padding",
+      "native": {
+        "slot": "preprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "axis",
+          "pad"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s01"
+      ],
+      "steps": [
+        "校验输入 [B,L,C] 的长度和变量数",
+        "换轴到 [B,C,L]",
+        "复制末值补到段长 K 的整数倍",
+        "输出 [B,C,L′] 和分段状态"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 2,
+      "title": "分通道无重叠分片",
+      "name": "LinearPatchTokenizer",
+      "slot": "embedding_tokenization",
+      "file": "sub_02_emb_patch_ci.py",
+      "lines": [
+        5,
+        26
+      ],
+      "alias": "patch_ci",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "patch"
+        ],
+        "steps": [
+          1,
+          2,
+          3
+        ],
+        "regions": [
+          "dsw"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s02"
+      ],
+      "steps": [
+        "补齐序列与分段状态",
+        "末轴按长度 K、步长 K 切 N 段",
+        "合并批次通道为 [B·C,N,K]",
+        "每片线性投影 K → D",
+        "输出 [B·C,N,D] 和变量数 C"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 3,
+      "title": "双位置嵌入",
+      "name": "SegmentAndPatchPositionEmbedding",
+      "slot": "embedding_tokenization",
+      "file": "sub_03_emb_position_embed_no_timestamp.py",
+      "lines": [
+        24,
+        53
+      ],
+      "alias": "position_embed_no_timestamp",
+      "native": {
+        "slot": "embedding_tokenization",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "e0"
+        ],
+        "steps": [
+          4,
+          5,
+          6,
+          7
+        ],
+        "regions": [
+          "dsw"
+        ],
+        "note": "预测使用片段位置编码，不读取日历时间戳。"
+      },
+      "nodes": [
+        "s03"
+      ],
+      "steps": [
+        "分片 [B·C,N,D]、变量数与状态",
+        "叠加正弦余弦位置表",
+        "Dropout",
+        "恢复 [B,C,N,D]",
+        "加可学习的编码位置向量",
+        "末维 LayerNorm",
+        "输出 [B,C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 4,
+      "title": "分层片段合并",
+      "name": "HierarchicalSegmentMerging",
+      "slot": "encoder",
+      "file": "sub_04_enc_multiscale_downsample.py",
+      "lines": [
+        29,
+        45
+      ],
+      "alias": "multiscale_downsample",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "merge"
+        ],
+        "steps": [
+          6
+        ],
+        "regions": [
+          "s"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s04",
+        "s04b"
+      ],
+      "steps": [
+        "输入 [B,C,N,D] 与可选层级",
+        "首层或窗口 W ≤ 1 时透传",
+        "否则复制末段补齐窗口",
+        "窗口内各段沿特征拼为 W·D 维",
+        "LayerNorm",
+        "线性投影 W·D → D",
+        "合并后 [B,C,⌈N/W⌉,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 5,
+      "title": "时间片段全注意力",
+      "name": "TemporalFullAttentionBlock",
+      "slot": "encoder",
+      "file": "sub_05_enc_transformer_attn.py",
+      "lines": [
+        57,
+        89
+      ],
+      "alias": "transformer_attn",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "e1",
+          "e2"
+        ],
+        "steps": [
+          1,
+          2
+        ],
+        "regions": [
+          "tsa"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s05",
+        "s05b"
+      ],
+      "steps": [
+        "输入 [B,C,N,D]",
+        "合并批次和变量为 [B·C,N,D]",
+        "沿 N 个片段做多头自注意力",
+        "Dropout、残差加、LayerNorm",
+        "MLP 后 Dropout",
+        "再次加残差并归一化",
+        "恢复并输出 [B,C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 6,
+      "title": "路由跨变量混合",
+      "name": "RouterCrossVariableMixing",
+      "slot": "encoder",
+      "file": "sub_06_enc_cross_var_mix.py",
+      "lines": [
+        57,
+        113
+      ],
+      "alias": "cross_var_mix",
+      "native": {
+        "slot": "encoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "e1",
+          "e2"
+        ],
+        "steps": [
+          3,
+          4,
+          5
+        ],
+        "regions": [
+          "tsa"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s06",
+        "s06b"
+      ],
+      "steps": [
+        "输入 [B,C,N,D]",
+        "按片段重排为 [B·N,C,D]",
+        "路由向量作查询，汇聚变量信息",
+        "变量反向查询路由缓存",
+        "Dropout、残差加、LayerNorm",
+        "MLP 后 Dropout",
+        "再次加残差并归一化",
+        "恢复并输出 [B,C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 7,
+      "title": "解码位置查询",
+      "name": "DecoderPositionEmbedding",
+      "slot": "decoder",
+      "file": "sub_07_dec_position_embed_no_timestamp.py",
+      "lines": [
+        5,
+        23
+      ],
+      "alias": "position_embed_no_timestamp",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "query"
+        ],
+        "steps": [
+          0
+        ],
+        "regions": [
+          "q"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s07"
+      ],
+      "steps": [
+        "批大小 B 与可选分段状态",
+        "将可学习位置参数沿批次复制 B 次",
+        "输出 [B,C,N_out,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 8,
+      "title": "双轴解码注意力",
+      "name": "DecoderDualAxisAttention",
+      "slot": "decoder",
+      "file": "sub_08_dec_dual_axis_attn.py",
+      "lines": [
+        57,
+        134
+      ],
+      "alias": "dual_axis_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "d0",
+          "d1",
+          "d2"
+        ],
+        "steps": [
+          1
+        ],
+        "regions": [
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s08",
+        "s08b",
+        "s08c"
+      ],
+      "steps": [
+        "解码输入 [B,C,N,D]",
+        "每个变量沿片段做全注意力",
+        "残差相加并归一化",
+        "MLP 后再次残差归一化",
+        "重排成 [B·N,C,D]",
+        "路由向量查询各变量",
+        "变量反查路由缓存",
+        "残差相加并归一化",
+        "MLP 后再次残差归一化",
+        "恢复并输出 [B,C,N,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 9,
+      "title": "分变量交叉注意力",
+      "name": "DecoderEncoderCrossAttention",
+      "slot": "decoder",
+      "file": "sub_09_dec_cross_attn.py",
+      "lines": [
+        57,
+        98
+      ],
+      "alias": "cross_attn",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "d0",
+          "d1",
+          "d2"
+        ],
+        "steps": [
+          2,
+          3,
+          4
+        ],
+        "regions": [
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s09",
+        "s09b",
+        "s09c"
+      ],
+      "steps": [
+        "解码状态与对应层的编码记忆",
+        "各自合并批次和变量轴",
+        "解码作 Q，编码提供 K、V",
+        "Dropout、残差加、LayerNorm",
+        "逐位置 MLP",
+        "再次残差相加并归一化",
+        "输出 [B,C,N_out,D]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 10,
+      "title": "片段线性预测",
+      "name": "SegmentLinearPredictionHead",
+      "slot": "decoder",
+      "file": "sub_10_dec_linear_head.py",
+      "lines": [
+        5,
+        18
+      ],
+      "alias": "linear_head",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "d0",
+          "d1",
+          "d2"
+        ],
+        "steps": [
+          5
+        ],
+        "regions": [
+          "d1",
+          "d2",
+          "d3"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s10",
+        "s10b",
+        "s10c"
+      ],
+      "steps": [
+        "解码状态 [B,C,N,D]",
+        "逐段线性投影 D → 段长 K",
+        "合并变量轴和片段轴",
+        "输出 [B,C·N,K]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 11,
+      "title": "逐层预测累加",
+      "name": "ProgressivePredictionAggregator",
+      "slot": "decoder",
+      "file": "sub_11_dec_progressive_prediction_sum.py",
+      "lines": [
+        5,
+        37
+      ],
+      "alias": "progressive_prediction_sum",
+      "native": {
+        "slot": "decoder",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "sum",
+          "layout"
+        ],
+        "steps": [
+          6,
+          7
+        ],
+        "regions": [
+          "sum"
+        ],
+        "note": ""
+      },
+      "nodes": [
+        "s11"
+      ],
+      "steps": [
+        "各层预测 [B,C·N,K] 与可选状态",
+        "按层依次逐元素相加",
+        "依据状态还原变量数和片段数",
+        "无状态按单变量展开",
+        "拼合时间轴，再交换时间与变量轴",
+        "输出 [B,N·K,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    },
+    {
+      "number": 12,
+      "title": "预测长度截取",
+      "name": "ForecastLengthTrimmer",
+      "slot": "postprocessing",
+      "file": "sub_12_post_forecast_slice.py",
+      "lines": [
+        5,
+        13
+      ],
+      "alias": "forecast_slice",
+      "native": {
+        "slot": "postprocessing",
+        "sites": [
+          "A"
+        ],
+        "nodes": [
+          "out"
+        ],
+        "steps": [
+          2
+        ],
+        "regions": [],
+        "note": ""
+      },
+      "nodes": [
+        "s12"
+      ],
+      "steps": [
+        "完整预测和可选状态",
+        "检查目标长度，截取最后 P 步",
+        "输出 [B,P,C]"
+      ],
+      "l1": {
+        "file_exists": true,
+        "ast_imported": true,
+        "invoked_in_forward": true,
+        "standalone_ok": true,
+        "shape_ok": true,
+        "allclose": true
+      }
+    }
+  ],
+  "l2": {
+    "shape_ok": true,
+    "max_abs": 0.0,
+    "allclose": true,
+    "ref_shape": [
+      2,
+      24,
+      7
+    ],
+    "out_shape": [
+      2,
+      24,
+      7
+    ],
+    "error": ""
+  },
+  "files": {
+    "code/assembled_model.py": "d6c5df9d8d86780bb11a6bcc46ad8ef3aab9c10cc5779bac5083e549fc0a31ba",
+    "code/sub_01_pre_seg_padding.py": "208eeb88ab5acdc9dd21612f261a8d5e18e9c399f1fa8284f71c80071e46f59f",
+    "code/sub_02_emb_patch_ci.py": "a6d124c15be13d332d3a2b53b3ad62a1d85c7c2ee2a8d44fa3fbb54215d3d0bf",
+    "code/sub_03_emb_position_embed_no_timestamp.py": "b4a683e6ce7685f81fcc69516746d3c323dc894f5a9eb9977f4dc6a06eb8b730",
+    "code/sub_04_enc_multiscale_downsample.py": "7dc61e3e44d077953a70686145660d51c5fd62129b93694e716efa202c87f6a3",
+    "code/sub_05_enc_transformer_attn.py": "c53c7504e08f1ec4d4de79f991f41c6d45f02606df5f2cf5ac2b893e1b0e0afb",
+    "code/sub_06_enc_cross_var_mix.py": "52fe1c636e780eb00288b099b45945d7ec21273f47606fca6de71e0cd55ff8fe",
+    "code/sub_07_dec_position_embed_no_timestamp.py": "0b955d4e51f05ffedc436aff838214132337b79355c25561921f5b00778cbb84",
+    "code/sub_08_dec_dual_axis_attn.py": "aab570c723695dba7f5557cbba7aa467baa2f26638e6060124cc88ddc96b70d2",
+    "code/sub_09_dec_cross_attn.py": "6fdb6b9e1e8e8df6fadf37de536b9004c26050f7a31984da2fa47137b4fae847",
+    "code/sub_10_dec_linear_head.py": "f976c040359264cac339ca005bf6c189a4de3c8b8d15ae353ccc0546ea7f3774",
+    "code/sub_11_dec_progressive_prediction_sum.py": "b2adecf55f874b8417237948cb530f89fbcee65a16c16b6c3fb047e4998a0e20",
+    "code/sub_12_post_forecast_slice.py": "45a7f34f786f5142c3f89f9c4bc42ebc886e5ed20a84913605aea9529cc470b4",
+    "figures/assembled.svg": "9c4dac03bb69fe9b5d10c03eb5b5cd6fd94fcf0a93dbdde9444c88b962ed4e14",
+    "figures/s01.svg": "930d7d0efaad2e2f9927dc4d9375955e1b3115588f9ab53e45f3566998c91f9c",
+    "figures/s02.svg": "0efcfabb35437446b61720cff1edadc1f57b1b8b20b4a0c4e297cf2c67f93bed",
+    "figures/s03.svg": "c4901a331da856bf0a31c36f479a7fff95aa4b860c967d0dd085d003f88b1e06",
+    "figures/s04.svg": "7ca4cf9a52d7f5d1288ac5e020637d08505a574122d943ff84322db7f3bb9bb9",
+    "figures/s05.svg": "e4508657aa2566e3ccfea1761b9244696da864db91b5e9fdc4f1ef4e14c79054",
+    "figures/s06.svg": "107f8589ebe14144da09d4d3e003753c1c7b51944e2e0e38190522d9e9456c25",
+    "figures/s07.svg": "37e33aedaf8fc153a393741cf6f09c47a1c7c62b08e130d5c139663b24826cb5",
+    "figures/s08.svg": "1bb09b2e85c3f463aee7bbb6d362673397137fb25c5a7abe76c7ce18bafb6ac8",
+    "figures/s09.svg": "a876e059a72e214f85aaa16995ed14ad11d07517d2d3e6b52113826da6f82d34",
+    "figures/s10.svg": "200549cc2126490291a5ae3941ce0d0a30b827b5977415de3c90e21237166a63",
+    "figures/s11.svg": "6716a755de7e173b1a9acc10bde7134f2daded6ca097ad382aa13cc4c2f783ba",
+    "figures/s12.svg": "73738ed33e570a879ccdc9bffdd684cf3ac5e515b61b885f4f05efa9c3219574"
+  },
+  "plan_digest": "90d81da9c2badd9f18c7e8a91949b5cfbae6e24d34805efa87283ff4f9afb413",
+  "verify_digest": "b48c85b1adef32169d0375ab4ae566e12b2f927c5a61f06188e686a7e9d28aa7"
+}
