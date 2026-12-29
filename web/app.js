@@ -10,6 +10,27 @@ const tasks={forecast:'预测',imputation:'插补',anomaly_detection:'异常检�
 const kindNames={slot:'槽位实现',noop:'透传',testf:'TestF 调用',span:'功能对应',standalone:'独立查看'};
 const batchNames={coarse:'十模型粗拆',af13:'历史拆解'};
 const icons={
+  moon:'<path d="M21 13.4A9.3 9.3 0 0 1 10.6 3 9.3 9.3 0 1 0 21 13.4Z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>',
+  book:'<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
+  reset:'<path d="M3.5 11a8.5 8.5 0 1 1 2.8 7M3 4v7h7"/>',
+  filter:'<path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>',
+  info:'<circle cx="12" cy="12" r="9.2"/><path d="M12 11v5m0-9v.3"/>',
+  sort:'<path d="M8 20V4L4 8m12-4v16l4-4"/>',
+  ascending:'<path d="M12 20V4m-6 6 6-6 6 6"/>',
+  descending:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
+  cube:'<path d="m12 2 9 5v10l-9 5-9-5V7Zm0 10 9-5m-9 5L3 7m9 5v10"/>',
+  boxes:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  autoformer:'<path d="m12 2 10 6-10 6L2 8ZM2 12l10 6 10-6M2 16l10 6 10-6"/>',
+  crossformer:'<path d="m3 8 5-5 13 13-5 5Zm0 8L16 3l5 5L8 21Z"/>',
+  dlinear:'<path d="M3 19 19 3M10 21l11-11M3 12l9-9"/>',
+  fedformer:'<path d="M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4"/>',
+  informer:'<path d="m12 2 10 19H2Zm0 9 5 10M7 21l5-10"/>',
+  itransformer:'<path d="M5 4v16m7-16v16m7-16v16M2 4h6m8 16h6M9 12h6"/>',
+  nonstationary_transformer:'<path d="M1.5 12h4L9 3l5 18 4-13 2 4h2.5"/>',
+  patchtst:'<path d="M2 5h8v8H2zm12 6h8v8h-8zM7 13v3h7m3-5V8h-7"/>',
+  timemixer:'<path d="M2 8c5-10 15 18 20 8M2 16C7 26 17-2 22 8"/>',
+  timesnet:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/>',
   github:'<path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.71-1.3-3.71-1.3-.5-1.26-1.22-1.6-1.22-1.6-1-.69.07-.67.07-.67 1.11.08 1.69 1.13 1.69 1.13.98 1.69 2.58 1.2 3.21.92.1-.71.39-1.2.7-1.47-2.45-.28-5.03-1.22-5.03-5.44 0-1.2.43-2.18 1.14-2.95-.12-.28-.5-1.4.1-2.91 0 0 .93-.3 3.03 1.12a10.45 10.45 0 0 1 5.5 0c2.1-1.42 3.02-1.12 3.02-1.12.61 1.51.23 2.63.12 2.91.71.77 1.14 1.75 1.14 2.95 0 4.23-2.59 5.15-5.05 5.43.4.34.75 1.02.75 2.06v2.99c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/>',
   grid:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   tree:'<rect x="8" y="2" width="8" height="6" rx="1.2"/><rect x="2" y="16" width="7" height="6" rx="1.2"/><rect x="15" y="16" width="7" height="6" rx="1.2"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/>',
@@ -18,7 +39,6 @@ const icons={
   ext:'<path d="M6 18 18 6M7 6h11v11"/>',
   copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v13h1"/>',
   zoom:'<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
-  stack:'<path d="m12 3 10 5-10 5L2 8Zm-10 9 10 5 10-5M2 16l10 5 10-5"/>',
   code:'<path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/>',
   clear:'<path d="m6 6 12 12m0-12L6 18"/>',
   down:'<path d="m6 9 6 6 6-6"/>',
@@ -38,7 +58,75 @@ const status=d=>{
 };
 const codeUrl=d=>base+'/blob/'+data.rev+'/'+d.folder+'/'+d.code+'#L'+d.lines.join('-L');
 const main=$('#main');
-$('#repo').innerHTML=link(base+'/tree/'+data.rev,esc(data.rev.slice(0,7)),'commit')+link(base,ic('github')+' GitHub','button');
+$('#repo').innerHTML=link(base+'#readme',ic('book')+'项目说明','docs')+
+  link(base,ic('github')+'<span>GitHub</span>','github');
+$('#repo .github').setAttribute('aria-label','GitHub');
+$('#footer').innerHTML='<span>TSCOMP</span>'+link(base+'/tree/'+data.rev,'版本 '+esc(data.rev.slice(0,7)),'commit')+
+  link(base+'/blob/'+data.rev+'/NOTICE.md','论文与图片来源');
+const toTop=$('#toTop');
+toTop.innerHTML=ic('ascending');
+toTop.onclick=()=>{
+  scrollTo(0,0);
+  $('#brand').focus({preventScroll:true});
+};
+new IntersectionObserver(([entry])=>{toTop.hidden=entry.isIntersecting},
+  {rootMargin:'450px 0px 0px'}).observe($('.top'));
+
+function syncTheme(){
+  const dark=document.documentElement.dataset.theme==='dark',button=$('#theme');
+  button.innerHTML=ic(dark?'sun':'moon');
+  button.title='切换'+(dark?'浅':'深')+'色模式';
+  button.setAttribute('aria-label',button.title);
+}
+syncTheme();
+$('#theme').onclick=()=>{
+  const html=document.documentElement;
+  html.dataset.theme=html.dataset.theme==='dark'?'light':'dark';
+  try{localStorage.setItem('tscomp-theme',html.dataset.theme)}catch{}
+  syncTheme();
+};
+
+// Each stroke is interpolated between two curves. Keep this illustrative
+// signal separate from plots of the actual architectures and paper figures.
+function signalArt(){
+  const curves=[
+    [0,100,84,100,115,112,175,65,229,22,268,153,332,93,385,43,398,19,441,19,503,19,525,151,606,111,681,74,689,88,760,88],
+    [0,101,86,101,99,61,205,111,270,142,288,46,357,98,413,140,462,176,521,79,563,10,601,67,637,86,680,109,708,89,760,89]
+  ];
+  const lines=Array.from({length:25},(_,i)=>{
+    const t=i/24;
+    const coords=curves[0].map((v,j)=>Math.round((v+(curves[1][j]-v)*t)*10)/10);
+    return '<path d="M'+coords.slice(0,2).join(' ')+' C'+coords.slice(2).join(' ')+'"/>';
+  }).join('');
+  return `<svg class="signal" viewBox="0 0 760 168" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
+    <defs>
+      <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+        <circle cx="7" cy="7" r=".85" fill="currentColor" opacity=".22"/>
+      </pattern>
+    </defs>
+    <path fill="url(#dots)" d="M0 0h760v168H0z"/>
+    <path class="guides" stroke="currentColor" stroke-dasharray="3 4" d="M0 98h760M175 12v144M441 0v168M637 12v144"/>
+    <g stroke="var(--signal)" stroke-width="1.05" stroke-opacity=".92">${lines}</g>
+    <g stroke="var(--signal)" stroke-width="2" fill="var(--paper)">
+      <circle cx="175" cy="65" r="3.7"/><circle cx="441" cy="19" r="4"/><circle cx="637" cy="86" r="3.7"/>
+    </g>
+  </svg>`;
+}
+const signal=signalArt();
+function masthead(archive=false){
+  const heading=archive?'旧版组件池':'时序模型组件池';
+  const intro=archive?'查看模型粗拆记录与 Autoformer 的历史细拆实验。':
+    '按模型或机制查找组件，对照论文原图与代码实现。';
+  return '<div class="masthead"><div class="intro"><h1>'+heading+'</h1><p>'+intro+'</p></div>'+signal+'</div>';
+}
+const sidebar=()=>'<aside aria-label="按来源模型筛选"><h2>来源模型<small>'+models.size+'</small></h2><div id="models"></div></aside>';
+function modelList(attr,selected,count){
+  return [['','全部模型'],...models].map(([k,v])=>
+    '<button data-'+attr+'="'+k+'" aria-pressed="'+((selected||'')===k)+'">'+ic(k||'boxes')+
+    '<span>'+esc(v)+'</span><small>'+count(k)+'</small></button>').join('');
+}
+const searchBox=(q,placeholder)=>'<label class="query">'+ic('search')+
+  '<input id="q" type="search" autocomplete="off" aria-label="搜索组件" aria-keyshortcuts="/" placeholder="'+placeholder+'" value="'+esc(q)+'"><kbd>/</kbd></label>';
 let timer;
 function toast(text){
   clearTimeout(timer); $('#toast').textContent=text;$('#toast').hidden=false;
@@ -87,10 +175,11 @@ function tabs(){
   return '<div class="segments" aria-label="视图">'+['table','tree'].map((v,i)=>'<button data-view="'+v+'" aria-pressed="'+(v===getView())+'">'+ic(i?'tree':'grid')+(i?'结构图':'组件表')+'</button>').join('')+'</div>';
 }
 function renderPool(){
-  document.title='组件池 · TSCOMP';
+  document.title='旧版存档 · TSCOMP';
   current=null;main.removeAttribute('tabindex');
-  main.innerHTML='<section class="layout"><aside><h2>'+ic('stack')+'来源模型</h2><div id="models"></div></aside><section class="results"><a class="backCurrent" href="#pool">← 返回二级组件池</a><div class="title"><h1>旧版组件池 <small id="total"></small></h1>'+tabs()+'</div>'+
-    '<div class="filters"><label class="query">'+ic('search')+'<input id="q" type="search" autocomplete="off" aria-label="搜索组件" placeholder="搜索名称、职责、论文或 #编号" value="'+esc(state.q)+'"></label>'+
+  main.innerHTML=masthead(true)+'<section class="layout">'+sidebar()+'<section class="results">'+
+    '<div class="title"><h2>组件定义 <small id="total"></small></h2>'+tabs()+'</div>'+
+    '<div class="filters">'+searchBox(state.q,'搜索名称、职责、论文或 #编号')+
     select('model',{'':'全部模型',...Object.fromEntries(models)},state.model,'模型')+
     select('batch',{'':'全部批次',coarse:'十模型粗拆',af13:'历史拆解'},state.batch,'批次')+
     select('slot',{'':'全部板块',...slots},state.slot,'板块')+
@@ -172,7 +261,7 @@ function updatePool(){
   replace(poolLink());
   $('#total').textContent=hits.length;
   const count=k=>rows.filter(d=>match(d,'model')&&(!k||d.model===k)).length;
-  $('#models').innerHTML=[['','全部模型'],...models].map(([k,v])=>'<button data-model="'+k+'" aria-pressed="'+((state.model||'')===k)+'"><span>'+esc(v)+'</span><small>'+count(k)+'</small></button>').join('');
+  $('#models').innerHTML=modelList('model',state.model,count);
   const coarse=hits.filter(r=>r.batch==='coarse');
   $('#counts').innerHTML='<b>'+new Set(hits.map(r=>r.model)).size+' 个模型</b><i></i>粗拆 '+coarse.length+' 项<i></i>历史 '+(hits.length-coarse.length)+' 项'+(coarse.length?'<i></i>L1 通过 '+coarse.filter(r=>r.evidence==='L1 通过').length+' / '+coarse.length:'');
   const el=$('#items');
@@ -394,7 +483,12 @@ async function route(){
   const [path,q]=location.hash.slice(1).split('?');
   state=Object.fromEntries(new URLSearchParams(q||''));
   const archiveBookmark=path==='pool'&&!state.set&&(state.batch||byID.has(state.selected)||/^#\d+$/.test(state.q||''));
-  if(path!=='archive'&&!path.startsWith('item/')&&!archiveBookmark){
+  const archive=path==='archive'||path.startsWith('item/')||archiveBookmark;
+  for(const item of $$('#primary a')){
+    if(item.hash===(archive?'#archive':'#pool'))item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  }
+  if(!archive){
     current=null;
     return tierUI.route(path,state,token);
   }

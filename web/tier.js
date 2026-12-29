@@ -12,7 +12,7 @@ const tierUI=(()=>{
   const scope=()=>params.set==='files'?'files':'groups';
   const tree=()=>params.view==='tree';
   function poolParams(){
-    const query=Object.fromEntries(['model','slot','set','view','q','shared'].map(k=>[k,params[k]]));
+    const query=Object.fromEntries(['model','slot','set','view','q','shared','sort'].map(k=>[k,params[k]]));
     // Older numbered bookmarks without a collection still address Autoformer.
     if(!query.set&&/^#\d+$/.test(query.q))query.set='groups';
     return query;
@@ -30,28 +30,30 @@ const tierUI=(()=>{
     return '<a href="'+esc(url)+'" '+attrs+'>'+label+'</a>';
   }
   const toggle=(key,id,txt,pressed)=>'<button data-'+key+'="'+id+'" aria-pressed="'+pressed+'">'+txt+'</button>';
-  const modelButton=(model,txt,pressed)=>toggle('paper-filter',model,'<span>'+txt+'</span>',pressed);
   const fileRoot=key=>base+'/blob/'+data.rev+'/tier2/'+key+'/code/';
   const fileLink=(key,row)=>fileRoot(key)+row.file+'#L'+row.lines.join('-L');
   function pool(){
-    document.title='二级组件池 · TSCOMP';
+    document.title='时序模型组件池 · TSCOMP';
     main.removeAttribute('tabindex');
     const file=scope()==='files';
-    main.innerHTML='<section class="layout"><aside><h2>'+ic('stack')+'来源模型</h2><div id="models"></div></aside>'+
-      '<section class="results"><div class="title"><h1>组件池 <small id="total"></small></h1><div class="segments">'+
-      toggle('display','table',ic('grid')+'组件表',!tree())+toggle('display','tree',ic('tree')+'结构图',tree())+'</div></div>'+
-      '<div class="catalog"><nav>'+toggle('collection','groups','核心机制 <b>43</b>',!file)+toggle('collection','files','子组件实现 <b>123</b>',file)+'</nav>'+
-      '<a href="#archive">旧版组件池 '+ic('arrow')+'</a></div>'+
-      '<div class="filters"><label class="query">'+ic('search')+'<input id="q" type="search" aria-label="搜索组件" autocomplete="off" placeholder="搜索机制、模型、类名或文件" value="'+esc(params.q)+'"></label>'+
+    main.innerHTML=masthead()+'<section class="layout">'+sidebar()+'<section class="results">'+
+      '<div class="catalog"><nav aria-label="组件类型">'+
+      toggle('collection','groups',ic('cube')+'核心机制 <b>'+tier().groups.length+'</b>',!file)+
+      toggle('collection','files',ic('code')+'子组件实现 <b>'+tier().rows.length+'</b>',file)+'</nav>'+
+      '<div class="segments" role="group" aria-label="视图">'+
+      toggle('display','table',ic('grid')+'<span>组件表</span>',!tree())+
+      toggle('display','tree',ic('tree')+'<span>结构图</span>',tree())+'</div></div>'+
+      '<div class="filters">'+searchBox(params.q,file?'搜索子组件、类名或文件':'搜索机制、模型、类名或文件')+
       select('model',{'':'全部模型',...Object.fromEntries(models)},params.model,'模型')+
-      select('slot',{'':'全部槽位',...slots},params.slot,'槽位')+
-      (file?'':'<label class="shared"><input type="checkbox" id="shared" '+(params.shared?'checked':'')+'>跨模型共享</label>')+
-      '<button class="plain" data-clear-tier>重置</button></div>'+
-      '<div class="meta"><div id="counts"></div><button class="plain" aria-expanded="false" data-rules>合并说明 '+ic('down')+'</button></div>'+
+      '<label class="slotFilter">'+ic('filter')+select('slot',{'':'全部槽位',...slots},params.slot,'槽位')+'</label>'+
+      (file?'':'<label class="shared"><input type="checkbox" aria-label="跨模型共享" id="shared" '+(params.shared?'checked':'')+'><span><span class="fullLabel">跨模型</span>共享</span></label>')+
+      '<button class="plain" data-clear-tier aria-label="重置筛选" title="重置筛选">'+ic('reset')+'<span>重置</span></button></div>'+
+      '<div class="meta"><div id="counts" role="status"></div>'+
+      '<button class="plain" aria-expanded="false" aria-controls="rules" data-rules>'+ic('info')+'合并说明'+ic('down')+'</button></div>'+
       '<div id="rules" hidden><b>123 份实现怎样对应 43 个机制？</b>'+
-      '<p>123 个子组件文件保留完整实现，包括归一化、残差、裁剪等辅助计算。机制审计另列 92 条记录，按槽位和标准机制名合并后，五个槽位分别保留 7、8、13、10、5 个核心机制。</p>'+
-      '<p>同一机制可对应多个模型或文件。非平稳 Transformer 的卷积嵌入与位置编码有两条记录，同属一个来源，因此共有 91 个来源入口。分组表示功能归属，具体实现与参数仍按模型区分。</p>'+
-      '<p>例如输入分解和编码层内分解都叫 <code>ma_decomp</code>，由于槽位不同，分别保留。点击来源模型可查看该论文的架构和对应代码。</p>'+
+      '<p>子组件指独立的实现文件，包括归一化、残差、裁剪等辅助计算。审计另列 92 条机制记录，按槽位和标准名归并。预处理、嵌入、编码、解码、后处理分别有 7、8、13、10、5 个核心机制。</p>'+
+      '<p>例如，输入分解和编码层内分解都叫 <code>ma_decomp</code>，因槽位不同而分别保留。同一机制可对应多个模型或文件，跨模型互换性尚未验证。</p>'+
+      '<p>非平稳 Transformer 的两条卷积嵌入与位置编码记录来自同一模型，合并后共有 91 个来源入口。每个刻度对应模型列表中的一个模型，橙色表示该论文涉及当前机制。点击模型名可查看论文、架构和代码。</p>'+
       link(base+'/blob/'+data.rev+'/tier2/pool.json','查看机制与来源映射')+'</div>'+
       '<div id="items"></div></section></section>';
     for(const el of $$('.filters input,.filters select')){
@@ -79,7 +81,24 @@ const tierUI=(()=>{
   }
   const findGroup=(file,k)=>bindings(k,file.number)[0];
   function chip(key,g,preferred=false){
-    return href(entry(g,key),title(key),'class="modelChip'+(preferred?' preferred':'')+'" data-origin="'+key+'"');
+    return href(entry(g,key),title(key),'class="modelChip'+(preferred?' preferred':'')+'" data-origin="'+key+'" title="查看 '+title(key)+' 的论文与实现"');
+  }
+  // One mark per model, in sidebar order. The number stays readable without color.
+  function coverage(r){
+    const names=r.origins.map(o=>models.get(o.model));
+    return '<span class="coverage" title="'+esc(names.join('、'))+'"><span class="tracks" aria-hidden="true">'+
+      [...models.keys()].map(k=>'<i'+(origin(r,k)?' class="on"':'')+'></i>').join('')+
+      '</span><span>'+names.length+'<span class="sr"> 篇论文</span></span></span>';
+  }
+  function sortHeading(key,label){
+    const dir=params.sort===key?'ascending':params.sort==='-'+key?'descending':'none';
+    return '<th scope="col" aria-sort="'+dir+'"><button data-sort="'+key+'">'+label+ic(dir==='none'?'sort':dir)+'</button></th>';
+  }
+  function sorted(list,file){
+    if(tree()||!params.sort)return list;
+    const order=params.sort.startsWith('-')?-1:1;
+    if(params.sort.endsWith('count')&&!file)return [...list].sort((a,b)=>order*(a.origins.length-b.origins.length));
+    return [...list].sort((a,b)=>order*a.title.localeCompare(b.title,'zh-CN',{numeric:true}));
   }
   function tableRow(r,file){
     const preferred=params.model||queriedModel();
@@ -87,18 +106,19 @@ const tierUI=(()=>{
     const g=file?findGroup(r,k):r;
     const id=file?r.model+'/'+r.number:r.id;
     const url=entry(g,k,file?r.number:null);
-    const primary=href(url,'<span class="role">'+(file?'<em>'+number(r.number)+'</em>':'')+esc(r.title)+'</span><code>'+esc(file?r.name:r.key)+'</code>','class="defLink"');
+    const identifier=esc(file?r.name:r.key).replace(/([a-z0-9_])([A-Z])/g,'$1<wbr>$2');
+    const primary=href(url,'<span class="role">'+(file?'<em>'+number(r.number)+'</em>':'')+esc(r.title)+'</span><code>'+identifier+'</code>','class="defLink"');
     const peers=file?bindings(k,r.number):[];
     const sources=file?'<div class="origins">'+href(url,title(k),'class="modelChip" data-origin="'+k+'"')+'</div>':
       '<div class="origins">'+r.origins.map(o=>chip(o.model,r,preferred===o.model)).join('')+'</div>';
     const count=file?(peers.length?peers.map(b=>href(entry(b,k,r.number),esc(b.title))).join(' '):'<small>独立实现</small>'):
-      '<span class="nPapers">'+r.origins.length+' 篇</span>';
-    return '<tr data-row="'+id+'"><td>'+primary+'<span class="tinySlot">'+badge(r.slot)+'</span></td><td>'+badge(r.slot)+'</td><td>'+sources+'</td><td>'+count+'</td><td>'+ic('arrow')+'</td></tr>';
+      coverage(r);
+    return '<tr data-row="'+id+'"><td>'+primary+'</td><td>'+badge(r.slot)+'</td><td>'+sources+'</td><td>'+count+'</td><td>'+ic('arrow')+'</td></tr>';
   }
   function modelTree(k,rows,file){
     const count=rows.length;
     if(!count)return '';
-    let out='<details class="branch" data-group="'+k+'" '+(openGroups.has(k)||params.model||params.q?'open':'')+'><summary>'+ic('arrow')+title(k)+'<small>'+count+(file?' 个子组件':' 个机制')+'</small></summary>'+
+    let out='<details class="branch" data-group="'+k+'" '+(openGroups.has(k)||params.model||params.q?'open':'')+'><summary>'+ic('arrow')+ic(k)+title(k)+'<small>'+count+(file?' 个子组件':' 个机制')+'</small></summary>'+
       '<div class="levelhead"><b>第 1 层　模型槽位</b><b>第 2 层　'+(file?'拆解子组件':'核心机制')+'</b></div>';
     for(const slot of Object.keys(slots)){
       const items=rows.filter(r=>r.slot===slot);
@@ -122,16 +142,16 @@ const tierUI=(()=>{
     const selectedModel=params.model||queriedModel();
     const hits=forModel(selectedModel);
     replace(hash('pool'));
-    $('#total').textContent=hits.length;
-    $('#models').innerHTML=[['','全部模型'],...models].map(([k,v])=>
-      modelButton(k,esc(v)+'<small>'+forModel(k).length+'</small>',(params.model||'')===k)).join('');
+    $('#models').innerHTML=modelList('paper-filter',params.model,k=>forModel(k).length);
     $('#model').value=params.model||'';
+    $('#slot').value=params.slot||'';
     const modelCount=[...models.keys()].filter(k=>forModel(k,hits).length&&(!selectedModel||selectedModel===k)).length;
-    $('#counts').innerHTML='<b>'+modelCount+' 个模型</b><i></i>'+(file?'共 '+hits.length+' 个独立子组件':
-      hits.length+' 个机制<i></i>'+hits.filter(r=>r.origins.length>1).length+' 个跨模型共享');
+    const total='<b id="total">'+hits.length+'</b>';
+    $('#counts').innerHTML=(file?'共 '+total+' 个子组件':'共 '+total+' 个机制')+
+      '<span class="modelCount"><i></i>'+modelCount+' 个模型</span>'+(file?'':'<i></i>'+hits.filter(r=>r.origins.length>1).length+' 个跨模型共享');
     const items=$('#items');
     if(!hits.length){
-      items.innerHTML='<div class="empty">未找到匹配项<button data-clear-tier>清除筛选</button></div>';return;
+      items.innerHTML='<div class="empty">'+ic('search')+'<strong>未找到匹配的组件</strong><p>试试模型名、机制名或更短的关键词。</p><button data-clear-tier>清除筛选</button></div>';return;
     }
     if(tree()){
       const keys=selectedModel?[selectedModel]:[...models.keys()];
@@ -139,8 +159,11 @@ const tierUI=(()=>{
         keys.map(k=>modelTree(k,forModel(k,hits),file)).join('');
       for(const node of $$('.branch'))node.ontoggle=()=>{if(node.isConnected)node.open?openGroups.add(node.dataset.group):openGroups.delete(node.dataset.group)};
     }else{
-      items.innerHTML='<table class="tierTable"><thead><tr><th>'+(file?'子组件 / 类名':'核心机制 / 标准名')+'</th><th>所属槽位</th><th>来源模型 <span>· 点击查看对应论文</span></th><th>'+(file?'关联机制':'来源数')+'</th><th></th></tr></thead><tbody>'+
-        hits.map(r=>tableRow(r,file)).join('')+'</tbody></table>';
+      items.innerHTML='<table class="tierTable '+(file?'fileTable':'mechanismTable')+'"><thead><tr>'+
+        sortHeading('name',file?'子组件名称':'机制名称')+'<th scope="col">所属槽位</th>'+
+        '<th scope="col">来源模型</th>'+(file?'<th scope="col">关联机制</th>':sortHeading('count','来源数'))+
+        '<th aria-label="详情"></th></tr></thead><tbody>'+
+        sorted(hits,file).map(r=>tableRow(r,file)).join('')+'</tbody></table>';
     }
   }
 
@@ -292,6 +315,7 @@ const tierUI=(()=>{
     const wasDetail=!!active;
     active=null;params=options;main.className='tier';
     for(const k of ['origin','number'])delete main.dataset[k];
+    if(!['name','-name','count','-count'].includes(params.sort)||(scope()==='files'&&params.sort?.endsWith('count')))delete params.sort;
     if(params.model&&!models.has(params.model))delete params.model;
     if(params.slot&&!Object.hasOwn(slots,params.slot))delete params.slot;
     if(!path||path==='pool'){
@@ -347,13 +371,35 @@ const tierUI=(()=>{
     if('rules' in d){
       const box=$('#rules');box.hidden=!box.hidden;el.setAttribute('aria-expanded',!box.hidden);return;
     }
+    if(d.sort){
+      const first=d.sort==='count'?'-count':'name',second=d.sort==='count'?'count':'-name';
+      params.sort=params.sort===first?second:params.sort===second?'':first;
+      results();
+      const sortedTable=$('#items');
+      if(sortedTable.getBoundingClientRect().top<0)sortedTable.scrollIntoView();
+      $('#items [data-sort="'+d.sort+'"]').focus({preventScroll:true});
+      return;
+    }
     if('paperFilter' in d)params.model=d.paperFilter;
-    else if(d.collection){params.set=d.collection==='files'?'files':'';delete params.shared}
+    else if(d.collection){
+      if(d.collection===scope())return;
+      params.set=d.collection==='files'?'files':'';
+      delete params.shared;
+      if(params.sort?.endsWith('count'))delete params.sort;
+    }
     else if(d.display)params.view=d.display==='tree'?'tree':'';
     else if(d.tierSlot)params.slot=d.tierSlot===params.slot?'':d.tierSlot;
     else if('clearTier' in d)params={set:params.set,view:params.view};
     else return;
-    poolFocus='';pool();
+    poolFocus='';
+    const selector='paperFilter' in d?'[data-paper-filter][aria-pressed=true]':
+      d.display?'[data-display][aria-pressed=true]':d.collection?'[data-collection][aria-pressed=true]':
+      d.tierSlot?'#slot':'[data-clear-tier]';
+    if(d.collection||d.display||'clearTier' in d)pool();
+    else results();
+    $(selector).focus({preventScroll:true});
+    // A model can be changed from the sticky rail far down a long result list.
+    if($('.catalog').getBoundingClientRect().top<0)$('.catalog').scrollIntoView();
   });
   function keyboard(ev){
     if(ev.key==='Escape'&&active)returnToPool();

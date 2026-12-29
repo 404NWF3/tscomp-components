@@ -4,6 +4,12 @@
 
 从 10 个时序预测模型的二级细拆出发，按机制查找论文，再对照原模型与拆解实现。**核心机制**收录 43 个机制，其中 [17 个来自多篇论文](https://404nwf3.github.io/tscomp-components/#pool?shared=1)。**子组件实现**保留 123 个独立文件，按模型和槽位展开。文件编号只在所属模型内有效。
 
+## 查找与比较
+
+- 按 `/` 聚焦搜索，输入机制名、模型名、实现类名或文件名。左侧选择来源模型，在窄屏上使用模型下拉框。
+- 点击表头按名称或来源数排序，再次点击可反向排序，第三次恢复清单顺序。[按来源数查看共享机制](https://404nwf3.github.io/tscomp-components/#pool?shared=1&sort=-count)时，橙色刻度按模型列表顺序标示对应的来源，右侧数字是来源篇数。
+- 用右上角的月亮或太阳切换主题，偏好保存在当前浏览器。论文原图与架构图保留原配色，页头波形仅作示意。
+
 ## 同一个机制，从哪篇论文进入？
 
 例如时间或特征线性投影 `linear_time` 可以从 [PatchTST](https://404nwf3.github.io/tscomp-components/#mechanism/embedding_tokenization/linear_time?from=patchtst)、[DLinear](https://404nwf3.github.io/tscomp-components/#mechanism/embedding_tokenization/linear_time?from=dlinear)、[iTransformer](https://404nwf3.github.io/tscomp-components/#mechanism/embedding_tokenization/linear_time?from=itransformer) 和 [TimesNet](https://404nwf3.github.io/tscomp-components/#mechanism/embedding_tokenization/linear_time?from=timesnet) 进入。前两个模型在每个时间步投影输入特征，后两个沿时间维投影。详情页顶部可切换来源模型，页面随之更新论文原图、创新说明、整图、局部图与代码链接。一个模型有多个关联文件时，在“当前实现”中切换。

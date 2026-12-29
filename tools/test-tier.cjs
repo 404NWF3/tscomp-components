@@ -4,6 +4,69 @@ const fs = require('node:fs');
 const path = require('node:path');
 const read = file=>JSON.parse(fs.readFileSync(path.join(__dirname,'..',file),'utf8'));
 
+async function checkCatalogControls(page,mechanisms){
+  const table=page.locator('.tierTable');
+  assert.equal(await page.getAttribute('#primary [aria-current]','href'),'#pool');
+  await page.keyboard.press('/');
+  assert(await page.locator('#q').evaluate(el=>el===document.activeElement));
+  await page.fill('#q','no_matching_component');
+  await page.click('#items [data-clear-tier]');
+  await page.click('[data-rules]');
+  assert(await page.isVisible('#rules'));
+  await page.click('[data-rules]');
+
+  const models=await page.locator('#models [data-paper-filter]').evaluateAll(nodes=>
+    nodes.map(el=>el.dataset.paperFilter).filter(Boolean));
+  const rows=()=>table.locator('tbody tr').evaluateAll(nodes=>nodes.map(el=>({
+    id:el.dataset.row,
+    tracks:[...el.querySelectorAll('.tracks i')].map(i=>i.classList.contains('on'))
+  })));
+  const initial=await rows();
+  assert.deepEqual(initial,mechanisms.map(g=>({
+    id:g.id,tracks:models.map(model=>g.origins.some(o=>o.model===model))
+  })));
+  const byCount=(a,b)=>a.tracks.filter(Boolean).length-b.tracks.filter(Boolean).length;
+  const countOrder=page.locator('[data-sort=count]');
+  await countOrder.press('Enter');
+  const descending=[...initial].sort((a,b)=>byCount(b,a));
+  assert.deepEqual(await rows(),descending);
+  assert.equal(await table.locator('[aria-sort=descending] button').getAttribute('data-sort'),'count');
+  await page.click('#theme');
+  await page.reload();
+  await table.waitFor();
+  assert.equal(await page.getAttribute('html','data-theme'),'dark');
+  assert.deepEqual(await rows(),descending);
+  await page.click('#theme');
+  await page.locator('.defLink').first().click();
+  await page.waitForSelector('main[data-ready]');
+  await page.click('[data-return-tier]');
+  await table.waitFor();
+  assert.deepEqual(await rows(),descending);
+  await countOrder.click();
+  assert.deepEqual(await rows(),[...initial].sort(byCount));
+  await countOrder.click();
+  assert.deepEqual(await rows(),initial);
+  await page.click('[data-sort=name]');
+  assert.equal(await table.locator('[aria-sort=ascending] button').getAttribute('data-sort'),'name');
+  await page.click('[data-clear-tier]');
+  await page.evaluate(()=>scrollTo(0,1000));
+  await page.click('#toTop');
+  assert.equal(await page.evaluate(()=>scrollY),0);
+  for(const width of [320,390,768,1024]){
+    await page.setViewportSize({width,height:820});
+    for(const set of ['files','groups']){
+      await page.click('[data-collection='+set+']');
+      assert.equal(await page.locator('tr[data-row]').count(),set==='files'?123:43);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),
+        'Overflow in '+set+' at '+width);
+    }
+  }
+  await page.selectOption('#slot','encoder');
+  assert.equal(await table.locator('tbody tr').count(),13);
+  await page.click('[data-clear-tier]');
+  await page.setViewportSize({width:1440,height:950});
+}
+
 // Run the same interaction checks against the local build and the Pages origin.
 module.exports=async function testTier(page,base,index){
   const {mechanisms}=read('tier2/pool.json');
@@ -11,6 +74,7 @@ module.exports=async function testTier(page,base,index){
   await page.waitForSelector('.tierTable');
   assert.equal(await page.locator('tr[data-row]').count(),43);
   assert.equal(await page.locator('tr [data-origin]').count(),91);
+  await checkCatalogControls(page,mechanisms);
   await page.check('#shared');
   assert.equal(await page.locator('tr[data-row]').count(),17);
   await page.uncheck('#shared');

@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="从十篇时序模型论文出发，对照 43 个核心机制、123 个子组件、论文原图和来源模型架构。">
-<title>组件池 · TSCOMP</title>
+<title>时序模型组件池 · TSCOMP</title>
 <link rel="icon" href="%%logo.svg%%">
+<script>
+try {
+  if(localStorage.getItem('tscomp-theme')==='dark')document.documentElement.dataset.theme='dark';
+} catch {}
+</script>
 <link rel="stylesheet" href="%%style.css%%">
 <script type="application/json" id="index">%%INDEX%%</script>
 <link rel="stylesheet" href="%%tier.css%%">
@@ -14,9 +19,14 @@
 </head>
 <body>
 <header class="top"><div class="bar">
-<a href="#pool" id="brand"><img alt="" width="33" height="33" src="%%logo.svg%%">TSCOMP</a><span class="product">时序模型组件池</span>
-<div id="repo"></div></div></header>
+  <a href="#pool" id="brand"><img alt="" width="38" height="34" src="%%logo.svg%%">TSCOMP</a>
+  <nav id="primary" aria-label="主导航"><a href="#pool">组件池</a><a href="#archive">旧版存档</a></nav>
+  <div id="repo"></div>
+  <button id="theme" type="button" aria-label="切换深色模式"></button>
+</div></header>
 <main id="main"><noscript>请启用 JavaScript 以查看组件。</noscript></main>
+<footer class="bar" id="footer"></footer>
+<button type="button" id="toTop" aria-label="回到顶部" title="回到顶部" hidden></button>
 <div id="toast" role="status" hidden></div>
 <dialog id="zoom" aria-label="放大图">
 <div id="zoom-tools"></div><div id="sheet" tabindex="0"></div>
