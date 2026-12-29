@@ -32,6 +32,7 @@ const icons={
   timemixer:'<path d="M2 8c5-10 15 18 20 8M2 16C7 26 17-2 22 8"/>',
   timesnet:'<circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/>',
   github:'<path fill="currentColor" stroke="none" d="M12 1a11 11 0 0 0-3.48 21.44c.55.1.75-.24.75-.53v-2.05c-3.06.66-3.71-1.3-3.71-1.3-.5-1.26-1.22-1.6-1.22-1.6-1-.69.07-.67.07-.67 1.11.08 1.69 1.13 1.69 1.13.98 1.69 2.58 1.2 3.21.92.1-.71.39-1.2.7-1.47-2.45-.28-5.03-1.22-5.03-5.44 0-1.2.43-2.18 1.14-2.95-.12-.28-.5-1.4.1-2.91 0 0 .93-.3 3.03 1.12a10.45 10.45 0 0 1 5.5 0c2.1-1.42 3.02-1.12 3.02-1.12.61 1.51.23 2.63.12 2.91.71.77 1.14 1.75 1.14 2.95 0 4.23-2.59 5.15-5.05 5.43.4.34.75 1.02.75 2.06v2.99c0 .29.2.64.76.53A11 11 0 0 0 12 1Z"/>',
+  matrix:'<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18"/><path fill="currentColor" stroke="none" d="M3 3h6v6H3zm6 12h6v6H9zm6-6h6v6h-6z"/>',
   grid:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>',
   tree:'<rect x="8" y="2" width="8" height="6" rx="1.2"/><rect x="2" y="16" width="7" height="6" rx="1.2"/><rect x="15" y="16" width="7" height="6" rx="1.2"/><path d="M12 8v4H5.5v4m6.5-4h6.5v4"/>',
   search:'<circle cx="10" cy="10" r="6.6"/><path d="m15 15 6 6"/>',
@@ -86,38 +87,22 @@ $('#theme').onclick=()=>{
   syncTheme();
 };
 
-// Each stroke is interpolated between two curves. Keep this illustrative
-// signal separate from plots of the actual architectures and paper figures.
-function signalArt(){
-  const curves=[
-    [0,100,84,100,115,112,175,65,229,22,268,153,332,93,385,43,398,19,441,19,503,19,525,151,606,111,681,74,689,88,760,88],
-    [0,101,86,101,99,61,205,111,270,142,288,46,357,98,413,140,462,176,521,79,563,10,601,67,637,86,680,109,708,89,760,89]
-  ];
-  const lines=Array.from({length:25},(_,i)=>{
-    const t=i/24;
-    const coords=curves[0].map((v,j)=>Math.round((v+(curves[1][j]-v)*t)*10)/10);
-    return '<path d="M'+coords.slice(0,2).join(' ')+' C'+coords.slice(2).join(' ')+'"/>';
-  }).join('');
-  return `<svg class="signal" viewBox="0 0 760 168" preserveAspectRatio="xMidYMid slice" fill="none" aria-hidden="true">
-    <defs>
-      <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
-        <circle cx="7" cy="7" r=".85" fill="currentColor" opacity=".22"/>
-      </pattern>
-    </defs>
-    <path fill="url(#dots)" d="M0 0h760v168H0z"/>
-    <path class="guides" stroke="currentColor" stroke-dasharray="3 4" d="M0 98h760M175 12v144M441 0v168M637 12v144"/>
-    <g stroke="var(--signal)" stroke-width="1.05" stroke-opacity=".92">${lines}</g>
-    <g stroke="var(--signal)" stroke-width="2" fill="var(--paper)">
-      <circle cx="175" cy="65" r="3.7"/><circle cx="441" cy="19" r="4"/><circle cx="637" cy="86" r="3.7"/>
-    </g>
-  </svg>`;
-}
-const signal=signalArt();
-function masthead(archive=false){
+function masthead(query,placeholder,archive=false){
   const heading=archive?'旧版组件池':'时序模型组件池';
   const intro=archive?'查看模型粗拆记录与 Autoformer 的历史细拆实验。':
     '按模型或机制查找组件，对照论文原图与代码实现。';
-  return '<div class="masthead"><div class="intro"><h1>'+heading+'</h1><p>'+intro+'</p></div>'+signal+'</div>';
+  const sections=Object.entries(slots).map(([key,name])=>
+    '<button data-peak="'+key+'" aria-pressed="false" title="按'+name+'筛选">'+
+    '<span>'+name+'</span><b></b></button>').join('');
+  return '<div class="masthead"><div class="intro"><h1>'+heading+'</h1><p>'+intro+'</p>'+
+    searchBox(query,placeholder)+'</div>'+
+    '<slot-landscape role="group" aria-label="按槽位筛选及各槽位数量">'+
+      '<canvas aria-hidden="true"></canvas>'+sections+
+    '</slot-landscape></div>';
+}
+function updateLandscape(list,slot,archive=false){
+  const counts=Object.keys(slots).map(key=>list.filter(r=>archive?r.slots.includes(key):r.slot===key).length);
+  $('slot-landscape').update(counts,slot);
 }
 const sidebar=()=>'<aside aria-label="按来源模型筛选"><h2>来源模型<small>'+models.size+'</small></h2><div id="models"></div></aside>';
 function modelList(attr,selected,count){
@@ -160,7 +145,7 @@ function match(row,except=''){
   const q=(state.q||'').trim().toLowerCase();
   if(state.batch && state.batch!==row.batch)return false;
   if(except!=='model'&&state.model && state.model!==row.model)return false;
-  if(state.slot && !row.slots.includes(state.slot))return false;
+  if(except!=='slot' && state.slot && !row.slots.includes(state.slot))return false;
   if(state.hide==='1' && row.kind==='noop')return false;
   if(state.result==='fail'&&!row.evidence.includes('失败'))return false;
   if(state.result==='noop'&&row.kind!=='noop')return false;
@@ -177,9 +162,9 @@ function tabs(){
 function renderPool(){
   document.title='旧版存档 · TSCOMP';
   current=null;main.removeAttribute('tabindex');
-  main.innerHTML=masthead(true)+'<section class="layout">'+sidebar()+'<section class="results">'+
+  main.innerHTML=masthead(state.q,'搜索名称、职责、论文或 #编号',true)+'<section class="layout">'+sidebar()+'<section class="results">'+
     '<div class="title"><h2>组件定义 <small id="total"></small></h2>'+tabs()+'</div>'+
-    '<div class="filters">'+searchBox(state.q,'搜索名称、职责、论文或 #编号')+
+    '<div class="filters">'+
     select('model',{'':'全部模型',...Object.fromEntries(models)},state.model,'模型')+
     select('batch',{'':'全部批次',coarse:'十模型粗拆',af13:'历史拆解'},state.batch,'批次')+
     select('slot',{'':'全部板块',...slots},state.slot,'板块')+
@@ -255,6 +240,7 @@ function treeModel(model,title,items,marker,hitCount){
 
 function updatePool(){
   const hits=rows.filter(r=>match(r));
+  updateLandscape(rows.filter(r=>match(r,'slot')),state.slot,true);
   if(lastFocus&&!hits.some(r=>r.id===lastFocus)){lastFocus='';toast('当前组件已被筛掉')}
   if(hits.length===1)lastFocus=hits[0].id;
   if(lastFocus)openModels.add(byID.get(lastFocus).model);
@@ -295,14 +281,45 @@ function loadPack(key){
   }));
   return promises.get(key);
 }
+// Keep in-page reading shortcuts independent of the shareable component hash.
+function readingNav(archive=false){
+  const back=archive?'data-back':'data-return-tier';
+  return '<div class="detailNav"><button class="plain" '+back+' title="返回组件池">'+ic('back')+'<span>返回组件池</span></button>'+
+    '<nav aria-label="页内导航">'+
+    '<button data-section="source" aria-current="location">论文<span>原图</span></button>'+
+    '<button data-section="architecture">架构<span>对比</span></button>'+
+    '<button data-section="checks">验证<span>记录</span></button></nav>';
+}
+function syncReadingNav(){
+  const nav=$('.detailNav');
+  if(!nav)return;
+  const top=nav.offsetHeight+36;
+  const check=$('#checks').getBoundingClientRect().top;
+  // The last section can be shorter than the remainder of the viewport.
+  const atEnd=scrollY>0&&scrollY+innerHeight>=document.documentElement.scrollHeight-2;
+  const current=check<=top||atEnd?'checks':
+    $('#architecture').getBoundingClientRect().top<=top?'architecture':'source';
+  if(current!==nav.dataset.visibleSection){
+    nav.dataset.visibleSection=current;
+    for(const button of nav.querySelectorAll('[data-section]')){
+      if(button.dataset.section===current)button.setAttribute('aria-current','location');
+      else button.removeAttribute('aria-current');
+    }
+  }
+}
+window.addEventListener('scroll',syncReadingNav,{passive:true});
+window.addEventListener('resize',syncReadingNav);
 const zoomBtn=(key,label='放大')=>'<button class="plain" data-zoom="'+key+'">'+ic('zoom')+label+'</button>';
 const siteBtn=(site,active)=>'<button class="site" data-site="'+site.id+'" aria-pressed="'+(site===active)+'"><b>'+site.id+'</b>'+esc(site.label)+'</button>';
 let d,m,r,site,layer,mode,independent;
 function showDetail(){
   document.title=nameOf(d)+' · '+d.title+' · TSCOMP';
-  main.innerHTML='<article><div class="detailNav"><button class="plain" data-back>'+ic('back')+'返回组件池</button><span>'+esc(d.title)+' / '+batchNames[d.batch]+'</span><div class="actions"><button data-locate="table">'+ic('grid')+'组件表</button><button data-locate="tree">'+ic('tree')+'结构图</button><button data-share>'+ic('link')+'复制链接</button></div></div>'+
+  main.innerHTML='<article>'+readingNav(true)+'<div class="actions">'+
+    '<button data-locate="table" title="组件表">'+ic('grid')+'<span>组件表</span></button>'+
+    '<button data-locate="tree" title="结构图">'+ic('tree')+'<span>结构图</span></button>'+
+    '<button data-share title="复制链接">'+ic('link')+'<span>复制链接</span></button></div></div>'+
     '<div class="heading"><div><h1>'+(num(d)?'<em>'+num(d)+'</em>':'')+esc(d.role)+'</h1><code>'+esc(d.name)+'</code></div>'+link(codeUrl(d),ic('code')+'拆解代码','button')+'</div>'+
-    '<div class="facts">'+d.slots.map(badge).join('')+(d.batch==='af13'?'<span>跨批次功能对照</span>':'')+'<span>轮次未记录</span><span id="task"></span>'+status(d)+'</div>'+
+    '<div class="facts"><b>'+esc(d.title)+' / '+batchNames[d.batch]+'</b>'+d.slots.map(badge).join('')+(d.batch==='af13'?'<span>跨批次功能对照</span>':'')+'<span>轮次未记录</span><span id="task"></span>'+status(d)+'</div>'+
     '<div id="trail"></div>'+
     '<section id="source"><div class="sectionhead"><h2>组件来源</h2>'+link(m.paper.url+(m.paper.page?'#page='+m.paper.page:''),'论文原文')+link(m.paper.project,'作者项目')+'</div>'+
     '<p class="paper-title">'+esc(m.paper.title)+'</p>'+
@@ -312,7 +329,7 @@ function showDetail(){
     '<div id="paperCaption"></div></div></div></div></section>'+
     '<section id="architecture"><div class="sectionhead"><h2>架构对比</h2><div class="segments">'+['native','assembled'].map((v,i)=>'<button data-mode="'+v+'">'+(i?'拆解模式':'原版模式')+'</button>').join('')+'</div></div>'+
     '<div class="comparator"><div id="selectors"></div><div class="plates"><div class="overview"><div class="plateTitle"><b id="modelHeading"></b>'+zoomBtn('model','放大整图')+'</div><div id="model" class="plot"></div></div>'+
-    '<div class="detail"><div class="plateTitle"><b id="focusHeading"></b>'+zoomBtn('focus','放大局部')+'</div><div id="unitNav"></div><div class="spaceAbove"></div><div id="focus" class="plot"></div><div id="variant"></div><div class="spaceBelow"></div></div></div>'+
+    '<div class="detail"><div class="plateTitle"><b id="focusHeading"></b>'+zoomBtn('focus','放大局部')+'</div><div id="unitNav"></div><div class="focusStage"><div class="spaceAbove"></div><div class="focusBody"><div id="focus" class="plot"></div><div id="variant"></div></div><div class="spaceBelow"></div></div></div></div>'+
     '<div class="loc"><div id="ref"></div><div id="path"></div></div></div><p class="note"><b>边界说明</b> '+esc(r.note)+'</p><details id="steps"><summary>查看计算步骤与输入输出</summary><div></div></details></section>'+
     '<section id="checks"><h2>验证证据</h2>'+evidence()+'</section>'+
     '<details class="metaDetails"><summary>实验来源、配置与文件定位</summary><div>'+
@@ -511,7 +528,7 @@ async function route(){
     site=r.sites.find(s=>s.id===state.site)||r.sites.find(s=>s.task===state.task)||r.sites[0];
     layer=Math.min(site.layers,Math.max(1,parseInt(state.layer,10)||1));
     independent=mode==='assembled'&&state.raw==='1'&&!!site.independent;
-    showDetail();
+    showDetail();syncReadingNav();
     if($('#focus .landmark'))requestAnimationFrame(()=>$('#focus .landmark')?.scrollIntoView({block:'center'}));
     if((state.site&&site.id!==state.site)||(state.task&&state.task!==site.task))toast('该位置已更新，请重新选择');
     main.setAttribute('tabindex','-1'); main.focus({preventScroll:true});
@@ -521,22 +538,44 @@ async function route(){
     main.innerHTML='<div class="empty"><p>图示加载失败 · '+esc(d.name)+'</p><button data-retry>重新加载</button> <button data-back>返回组件池</button> '+link(codeUrl(d),'查看实现')+'</div>';
   }
 }
-const dialog=$('#zoom');
-let scale=1;
-function scaleTo(value){
-  const sheet=$('#sheet'),svg=sheet.querySelector('svg');
+const dialog=$('#zoom'), sheet=$('#sheet');
+let scale=1,drag=null;
+function scaleTo(value,anchor){
+  const svg=sheet.querySelector('svg');
+  const old=svg.getBoundingClientRect(),box=sheet.getBoundingClientRect();
+  const x=anchor?.clientX??(box.left+box.width/2);
+  const y=anchor?.clientY??(box.top+box.height/2);
+  const fx=(x-old.left)/old.width,fy=(y-old.top)/old.height;
   scale=value===1?1:Math.max(.6,Math.min(7,scale*value));
   const v=svg.viewBox.baseVal;
-  const cx=(sheet.scrollLeft+sheet.clientWidth/2)/sheet.scrollWidth;
-  const cy=(sheet.scrollTop+sheet.clientHeight/2)/sheet.scrollHeight;
   svg.style.width=Math.max(1,Math.min(sheet.clientWidth-32,(sheet.clientHeight-32)*v.width/v.height)*scale)+'px';
-  sheet.scrollTo(cx*sheet.scrollWidth-sheet.clientWidth/2,cy*sheet.scrollHeight-sheet.clientHeight/2);
+  const next=svg.getBoundingClientRect();
+  if(value===1)sheet.scrollTo(0,0);
+  else sheet.scrollBy(next.left+fx*next.width-x,next.top+fy*next.height-y);
+  sheet.classList.toggle('pannable',sheet.scrollWidth>sheet.clientWidth||sheet.scrollHeight>sheet.clientHeight);
+  $('#zoomPercent').textContent=Math.round(scale*100)+'%';
 }
+sheet.ondblclick=ev=>scaleTo(scale>1?1:2.4,ev);
+sheet.onpointerdown=ev=>{
+  if(ev.pointerType==='touch'||ev.button!==0||!sheet.classList.contains('pannable')||!ev.target.closest('svg'))return;
+  ev.preventDefault();
+  drag={x:ev.clientX+sheet.scrollLeft,y:ev.clientY+sheet.scrollTop,id:ev.pointerId};
+  sheet.setPointerCapture(ev.pointerId);
+  sheet.classList.add('dragging');
+};
+sheet.onpointermove=ev=>{
+  if(drag?.id===ev.pointerId)sheet.scrollTo(drag.x-ev.clientX,drag.y-ev.clientY);
+};
+sheet.onlostpointercapture=()=>{drag=null;sheet.classList.remove('dragging')};
+dialog.onkeydown=ev=>{
+  if(ev.ctrlKey||ev.altKey||ev.metaKey)return;
+  const factor={'+':1.25,'=':1.25,'-':.8,'0':1}[ev.key];
+  if(factor){ev.preventDefault();scaleTo(factor)}
+};
 function enlarge(key){
   const heading={paper:'论文架构全貌',model:$('#modelHeading').textContent,focus:$('#focusHeading').textContent,trace:'nn_viz 源码解析图 · 自动解析可能省略循环、转置或动态层'}[key];
-  $('#zoom-tools').innerHTML='<strong>'+esc(heading)+'</strong><button aria-label="缩小" data-scale=".8">−</button><button data-scale="1">适应窗口</button><button aria-label="放大" data-scale="1.25">＋</button><button data-dismiss aria-label="关闭">'+ic('clear')+'</button>';
+  $('#zoom-tools').innerHTML='<strong>'+esc(heading)+'</strong><span class="zoomHint">双击缩放，放大后可拖动</span><output id="zoomPercent"></output><button aria-label="缩小" data-scale=".8">−</button><button data-scale="1">适应窗口</button><button aria-label="放大" data-scale="1.25">＋</button><button data-dismiss aria-label="关闭">'+ic('clear')+'</button>';
   const html=key==='trace'?m.svg[m.graphs[site.task].trace]:$('#'+key+' svg').outerHTML;
-  const sheet=$('#sheet');
   sheet.innerHTML=html.replaceAll(' id="',' id="z-').replaceAll('url(#','url(#z-');
   sheet.querySelectorAll('[tabindex]').forEach(el=>{el.removeAttribute('tabindex');el.removeAttribute('role');delete el.dataset.point});
   sheet.querySelector('svg').removeAttribute('style');
@@ -551,6 +590,12 @@ document.addEventListener('click',async ev=>{
   if('dismiss' in a)dialog.close();
   else if(a.scale)scaleTo(Number(a.scale));
   else if(a.zoom)enlarge(a.zoom);
+  else if(a.section){
+    const block=$('#'+a.section);
+    block.tabIndex=-1;
+    block.focus({preventScroll:true});
+    block.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
   else if('retry' in a)route();
   else if('share' in a){
     try{await navigator.clipboard.writeText(location.href);toast('已复制当前定位链接')}
@@ -570,6 +615,11 @@ document.addEventListener('click',async ev=>{
   }
   else if(a.view){saved[getView()]=scrollY;state.view=a.view;renderPool()}
   else if('reset' in a){state={view:getView()};lastFocus='';saved[getView()]=0;renderPool()}
+  else if(a.peak){
+    state.slot=a.peak===state.slot?'':a.peak;
+    $('#slot').value=state.slot;
+    updatePool();
+  }
   else if('model' in a || 'slot' in a){
     if('model' in a)state.model=a.model;
     else state.slot=state.slot===a.slot?'':a.slot;

@@ -9,6 +9,10 @@
 .catalog nav [aria-pressed=true] .ic{color:var(--signal)}
 .catalog nav [aria-pressed=true]:after{content:"";height:2px;position:absolute;inset:auto 0 -14px;background:var(--signal)}
 .catalog [aria-pressed=true] b{color:var(--accent);background:var(--tint)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:15px 0}
+.toolbar .filters,.toolbar .meta{margin:0}
+.toolbar .filters select{height:36px}
+.toolbar .filters :is(select,button){font-size:13px}
 .slotFilter{position:relative;display:flex;align-items:center;min-width:0}
 .slotFilter .ic{color:var(--gray);left:12px;position:absolute;pointer-events:none}
 .slotFilter select{padding-left:36px;width:100%}
@@ -19,7 +23,7 @@
 .shared input:checked:before{transform:translateX(14px)}
 .filters [data-clear-tier]{min-height:36px;color:var(--text);padding:6px 4px}
 .tier .meta{justify-content:space-between;gap:4px;min-height:30px}
-.tier .meta [aria-expanded=true] .ic:last-child{transform:rotate(180deg)}
+.tier .meta [aria-expanded=true]{color:var(--accent);background:var(--tint)}
 .tier .meta .plain{padding-inline:4px}
 .tier .meta .ic{width:15px;height:15px}
 #rules{background:var(--subtle);padding:16px 20px;line-height:1.8;margin:0 0 15px;border-radius:8px;font-size:13px;color:var(--text)}
@@ -55,6 +59,60 @@
 .tier .leaf small{color:var(--gray);font-size:12px;padding-left:5px}
 .tier .parent button{gap:10px}
 
+/* Cross-reference grid. The first column and the angled header stay readable
+   during independent horizontal and vertical scrolling on a small screen. */
+.matrixScroll{--names:clamp(224px,19vw,270px);overflow:clip}
+.matrixScroll:focus-visible{outline-offset:-2px}
+.matrixTable{table-layout:fixed;border-collapse:separate;border-spacing:0}
+.matrixTable col:first-child{width:var(--names)}
+.matrixTable col.linked{background:var(--tint)}
+.matrixTable th,.matrixTable td{padding:0;width:auto;text-align:center;display:table-cell;vertical-align:middle}
+.matrixTable thead th{height:126px}
+.matrixTable thead th:first-child{text-align:left;padding:15px 18px;vertical-align:bottom}
+.matrixTable thead b,.matrixTable thead th:first-child span{display:block}
+.matrixTable thead b{font-size:15px;color:var(--ink);margin-bottom:6px}
+.matrixTable thead th:first-child span{font-size:12px;font-weight:400;white-space:normal}
+.matrixTable [data-axis]{position:relative;width:100%;height:100%;padding:0;gap:0;justify-content:center;align-items:end;padding-bottom:10px;outline-offset:-3px}
+.matrixTable [data-axis] span{position:absolute;left:calc(50% - 12px);bottom:35px;font:500 12px/1.18 "Helvetica Neue",sans-serif;transform:translateY(50%) rotate(-70deg);transform-origin:left center;text-align:left;color:var(--text)}
+.matrixTable [data-axis] .ic{width:16px;height:16px}
+.matrixTable [data-axis]:is(:hover,.linked,[aria-pressed=true]){background:var(--tint);color:var(--accent);border-radius:0}
+.matrixTable [data-axis]:is(:hover,.linked,[aria-pressed=true]) span{color:inherit}
+.matrixTable [data-axis][aria-pressed=true]{box-shadow:inset 0 -2px var(--signal)}
+.matrixTable tbody tr{cursor:default}
+.matrixTable tbody tr:is(:focus-within,:hover){background:color-mix(in srgb,var(--tint) 65%,transparent)}
+.matrixTable tbody th{background:var(--paper);white-space:normal;text-align:left}
+.matrixTable tbody tr:is(:focus-within,:hover) th{background:var(--tint)}
+.matrixName{display:flex;min-height:42px;font-size:13px;font-weight:500;color:var(--ink);gap:10px;padding:7px 12px;outline-offset:-3px}
+.matrixName .tag{font-size:11px;min-width:51px;justify-content:center;gap:0;padding:3px 6px}
+.matrixName .tag:before{display:none}
+.matrixName:hover{color:var(--accent);text-decoration:none}
+.matrixTable td,.matrixTable thead th:not(:first-child){border-left:1px solid var(--line)}
+.matrixTable tbody tr:last-child th{border-bottom:0}
+.matrixTable td a,.matrixTable td i{display:grid;place-items:center;height:100%;min-height:40px;outline-offset:-3px}
+.matrixTable td :is(a,i):before{content:"";width:5px;height:5px;background:var(--edge);border-radius:50%}
+.matrixTable td a:before{height:16px;width:16px;background:var(--signal);border-radius:4px}
+.matrixTable td a:is(:hover,:focus-visible){background:var(--tint)}
+.matrixTable td a:is(:hover,:focus-visible):before{background:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+.matrixTable td a:hover{text-decoration:none}
+.matrixTable :is(a,button){scroll-margin:125px 0 4px var(--names)}
+@media(max-width:1000px){
+ .matrixScroll{--names:210px}
+}
+@media(max-width:740px){
+ .matrixScroll{overflow:auto;max-height:72dvh;--names:142px;scroll-padding:126px 0 0 var(--names)}
+ #items .matrixTable thead{z-index:2}
+ .matrixTable{min-width:622px;font-size:12px}
+ .matrixTable tr>th:first-child{position:sticky;left:0;z-index:1;box-shadow:1px 0 var(--line)}
+ .matrixTable thead th:first-child{padding:10px}
+ .matrixTable thead b{font-size:13px}
+ .matrixTable [data-axis] span{font-size:11.5px;transform:translateY(50%) rotate(-72deg)}
+ .matrixTable thead th:first-child span:after{content:"左右滑动切换模型";display:block;margin-top:4px}
+ .matrixName{display:block;padding:6px 8px;font-size:12px;line-height:1.4}
+ .matrixName .tag{display:block;background:transparent;padding:0 0 1px;font-size:10px}
+ .matrixTable td a{min-height:46px}
+ .matrixTable :is(a,button){scroll-margin:0}
+}
+
 /* Source selection and evidence */
 .tier .sourceTabs{margin:21px 0 16px;gap:18px;align-items:baseline}
 .sourceTabs b{font-size:14px}
@@ -88,7 +146,7 @@
  .tracks i{width:3px}.tracks{gap:2px}
 }
 @media(max-width:1000px){
- .tier .query{flex-basis:200px}
+ .tier #counts .modelCount{display:none}
  .tier .shared{padding:0}
 }
 @media(max-width:850px){
@@ -96,7 +154,7 @@
  .tierTable th:nth-child(4){width:82px}
  .fileTable th:nth-child(4){width:25%}
  .tracks{display:none}
- .tier .query{flex-basis:100%}
+ .tier .filters #model{max-width:126px}
 }
 @media(max-width:740px){
  .catalog{gap:8px;padding-bottom:10px}
@@ -104,17 +162,19 @@
  .catalog nav button{font-size:14px;gap:5px}
  .catalog nav [aria-pressed=true]:after{bottom:-12px}
  .catalog nav .ic{width:16px;height:16px}
- .catalog .segments button{padding:7px 9px}
+ .catalog .segments button{padding:7px 8px}
  .catalog b{font-size:11px;padding:2px 5px}
- .tier .filters{gap:8px;margin:14px 0 3px;grid-template-columns:minmax(0,1fr) minmax(0,.88fr) auto auto}
+ .toolbar{display:flex;align-items:stretch;flex-direction:column-reverse;gap:4px;margin:10px 0 8px}
+ .tier .filters{gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,.88fr) auto auto}
  .tier .filters:not(:has(.shared)){grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
- .tier .query{grid-column:1/-1}
  .tier .shared{gap:5px}
  .tier .filters .plain{justify-self:end}
  .tier .filters .slotFilter select{padding-left:32px}
  .slotFilter .ic{left:9px}
  .tier #counts{width:auto}
- .tier .meta{font-size:12px;gap:4px;margin-bottom:9px}
+ .tier .meta{font-size:12px;gap:4px;justify-content:start}
+ .tier #counts .modelCount{display:inline}
+ .tier .filters #model{max-width:none}
  .tier .meta .plain{font-size:12px;gap:4px}
  .tierTable,.tierTable tbody{display:block}
  .tierTable thead{display:block}
@@ -153,7 +213,7 @@
  .tier .record b{width:100%}
  .tier .limb{display:block;padding:12px 0}
 }
-@media(max-width:580px){
+@media(max-width:660px){
  .catalog .segments span{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
  .catalog .segments .ic{width:17px;height:17px}
  .catalog nav .ic{display:none}
@@ -164,7 +224,6 @@
  .slotFilter .ic{display:none}
  .shared input{width:31px}
  .shared input:checked:before{transform:translateX(12px)}
- .tier .meta .ic:first-child{display:none}
 }
 @media(max-width:390px){
  .tier .filters{grid-template-columns:minmax(0,1fr) 86px auto 32px;gap:6px}
@@ -177,7 +236,8 @@
  .tierTable .role{font-size:14px}
  .tier .modelChip{padding:6px}
  .tier .filters{grid-template-columns:minmax(0,1fr) 82px auto 32px}
- .catalog nav{gap:10px}.catalog nav button{font-size:13px}.catalog .segments button{padding:7px}
+ .catalog nav{gap:9px}.catalog nav button{font-size:13px;gap:3px}.catalog .segments button{padding:7px 5px}
+ .catalog{gap:4px}.catalog nav b{padding:2px 3px;font-size:10px}
  .tier .meta,.tier .meta .plain{font-size:11px}
  .tier #counts i{margin:0 5px}
  .tier #counts .modelCount{display:none}

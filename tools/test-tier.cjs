@@ -67,6 +67,95 @@ async function checkCatalogControls(page,mechanisms){
   await page.setViewportSize({width:1440,height:950});
 }
 
+// The ridges are an illustration. Check their underlying counts against
+// the actual manifest, as well as every selectable cell in the matrix.
+async function checkExploration(page,mechanisms){
+  const peaks=()=>page.locator('[data-peak] b').evaluateAll(nodes=>nodes.map(n=>Number(n.textContent)));
+  assert.deepEqual(await peaks(),[7,8,13,10,5]);
+  await page.click('[data-peak=encoder]');
+  assert.equal(await page.inputValue('#slot'),'encoder');
+  assert.equal(await page.locator('tr[data-row]').count(),13);
+  await page.click('[data-peak=encoder]');
+  await page.click('[data-collection=files]');
+  assert.deepEqual(await peaks(),[15,33,32,25,18]);
+  assert.equal(await page.locator('[data-display=matrix]').count(),0);
+  await page.click('[data-collection=groups]');
+  await page.click('[data-display=matrix]');
+  await page.reload();
+  await page.waitForSelector('.matrixTable');
+  const cells=await page.locator('.matrixTable [data-cell] a').evaluateAll(nodes=>
+    nodes.map(node=>{
+      const [id,query]=new URL(node.href).hash.split('?');
+      return [id,node.closest('[data-cell]').dataset.cell,new URLSearchParams(query).get('from')];
+    }));
+  assert.deepEqual(cells.sort(),mechanisms.flatMap(g=>
+    g.origins.map(o=>['#mechanism/'+g.id,o.model,o.model])).sort());
+  await page.click('[data-axis=autoformer]');
+  assert.deepEqual(await peaks(),[1,2,1,3,2]);
+  assert.equal(await page.locator('.matrixTable tbody tr').count(),9);
+  await page.click('[data-axis=autoformer]');
+  await page.check('#shared');
+  assert.deepEqual(await peaks(),[3,5,3,3,3]);
+  await page.uncheck('#shared');
+  const projection='.matrixTable a[href*="/linear_time?"]';
+  const dlinear=page.locator(projection+'[data-origin=dlinear]');
+  await dlinear.press('ArrowRight');
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.origin),'itransformer');
+  await page.setViewportSize({width:390,height:844});
+  const scroller=page.locator('.matrixScroll');
+  assert(await scroller.evaluate(el=>{
+    el.scrollIntoView({block:'center'});
+    el.scrollTo(210,610);
+    const box=el.getBoundingClientRect();
+    const topLeft=document.elementFromPoint(box.left+18,box.top+55);
+    return topLeft.closest('th')===el.querySelector('thead th');
+  }),'The pinned header should stay above the scrolling row labels');
+  const patch=page.locator(projection+'[data-origin=patchtst]');
+  await patch.click();
+  await page.waitForSelector('main[data-ready][data-origin=patchtst]');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const section of ['architecture','checks','source']){
+    await page.click('[data-section='+section+']');
+    await page.waitForSelector('button[data-section='+section+'][aria-current]');
+    assert(await page.locator('#'+section+' h2').evaluate(heading=>{
+      const y=heading.getBoundingClientRect().top;
+      return y>=document.querySelector('.detailNav').getBoundingClientRect().bottom-1&&y<innerHeight;
+    }));
+  }
+  await page.click('[data-zoom=paper]');
+  const sheet=page.locator('#sheet');
+  const box=await sheet.boundingBox();
+  const x=box.x+box.width/2,y=box.y+box.height/2;
+  await page.mouse.dblclick(x,y);
+  assert.equal(await page.textContent('#zoomPercent'),'240%');
+  const left=await sheet.evaluate(el=>el.scrollLeft);
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x-60,y,{steps:4});
+  await page.mouse.up();
+  assert((await sheet.evaluate(el=>el.scrollLeft))>left+40);
+  await page.keyboard.press('0');
+  assert.equal(await page.textContent('#zoomPercent'),'100%');
+  await page.click('[data-dismiss]');
+  await page.click('[data-return-tier]');
+  await page.waitForSelector('.matrixScroll');
+  assert(await page.locator('.matrixScroll').evaluate(el=>el.scrollLeft>0));
+  assert(await patch.evaluate(el=>el===document.activeElement));
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.setViewportSize({width:1440,height:950});
+  await page.click('[data-display=table]');
+  await page.locator('[data-row="embedding_tokenization/linear_time"] [data-origin=patchtst]').click();
+  await page.waitForSelector('main[data-ready][data-origin=patchtst]');
+  await page.locator('#architecture').evaluate(el=>el.scrollIntoView());
+  assert(await page.locator('#focus svg').evaluate(el=>{
+    const box=el.getBoundingClientRect();
+    return box.top>=0&&box.bottom<=innerHeight;
+  }),'Local graph should be visible beside the assembly');
+  await page.click('[data-return-tier]');
+  await page.waitForSelector('.tierTable');
+  console.log('Checked slot totals, 91 matrix links, keyboard navigation, narrow screens, section jumps and image panning.');
+}
+
 // Run the same interaction checks against the local build and the Pages origin.
 module.exports=async function testTier(page,base,index){
   const {mechanisms}=read('tier2/pool.json');
@@ -75,6 +164,7 @@ module.exports=async function testTier(page,base,index){
   assert.equal(await page.locator('tr[data-row]').count(),43);
   assert.equal(await page.locator('tr [data-origin]').count(),91);
   await checkCatalogControls(page,mechanisms);
+  await checkExploration(page,mechanisms);
   await page.check('#shared');
   assert.equal(await page.locator('tr[data-row]').count(),17);
   await page.uncheck('#shared');

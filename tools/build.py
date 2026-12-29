@@ -53,7 +53,7 @@ def build(manifests,out,tiers):
     index['tier']=build_tier(*tiers,emit,encode)
     web=ROOT/'web'
     html=(web/'index.html').read_text(encoding='utf8')
-    for filename in ('app.js','tier.js','style.css','tier.css','logo.svg'):
+    for filename in ('app.js','tier.js','landscape.js','style.css','tier.css','logo.svg'):
         src=web/filename
         url=emit(src.stem,src.suffix[1:],src.read_text(encoding='utf8'))
         html=html.replace('%%'+filename+'%%',url)
